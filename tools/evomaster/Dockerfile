@@ -3,6 +3,7 @@ FROM webfuzzing/evomaster:v6.2.0
 
 ENTRYPOINT ["/bin/sh", "-c", \
     "java  \
+    -XX:MaxRAMPercentage=75.0 \
     -jar /evomaster.jar \
     --runningInDocker true \
     --showProgress false \

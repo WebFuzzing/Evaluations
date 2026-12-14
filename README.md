@@ -7,7 +7,7 @@ Nothing else needs to be manually installed, as everything (including WFD and th
 
 ## Included APIs and Fuzzers
 
-Current version 4.4.1 of [WFD](https://github.com/WebFuzzing/Dataset) includes 56 APIs. 
+Current version 5.0.0 of [WFD](https://github.com/WebFuzzing/Dataset) includes 56 APIs. 
 
 The fuzzers currently configured here in WFE are (in alphabetic order):
 

@@ -1,4 +1,4 @@
-FROM webfuzzing/evomaster:v6.3.0
+FROM webfuzzing/evomaster:6.3.0
 
 
 ENTRYPOINT ["/bin/sh", "-c", \

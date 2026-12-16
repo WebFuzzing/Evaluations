@@ -4,25 +4,26 @@ FROM python:3.10
 
 RUN apt-get update && apt-get install -y git
 
-RUN git clone https://github.com/selab-gatech/autoresttest.git
+WORKDIR /app
+
+RUN git clone https://github.com/selab-gatech/autoresttest.git .
 
 #  Oct 10 2026
 RUN git checkout rest-league-2027
-
-WORKDIR /app
-
-COPY . /app
 
 RUN pip install --no-cache-dir -r requirements.txt
 
 ENV PYTHONPATH=/app/src
 
 # Wrapper run at container start: creates configurations.toml from environment variables,
-# then runs the CMD
+# links the results folder to ${OUTPUT_FOLDER}, then runs AutoRestTest
 COPY <<'SCRIPT' /app/run.sh
 #!/bin/sh
 set -e
 
+# Besides the custom options, the loader requires the following settings to be present
+# (no defaults in the code): values taken from configurations.toml.example.
+# [spec].location and [request_generation].time_duration are overridden by --spec and --time
 cat > /app/configurations.toml <<EOF
 [api]
 override_url = true
@@ -32,12 +33,39 @@ port = ${PORT}
 [llm]
 engine = "${LLM_NAME}"
 api_base = "${LLM_API_BASE}"
+creative_temperature = 1.0
+strict_temperature = 1.0
+
+[spec]
+location = "${SCHEMA_FILE_PATH}"
+
+[agents.header]
+enabled = false
+
+[agent]
+
+[cache]
+use_cached_graph = false
+use_cached_table = false
+
+[q_learning]
+learning_rate = 0.1
+discount_factor = 0.9
+max_exploration = 1.0
+
+[request_generation]
+time_duration = ${TIME_SECONDS}
+mutation_rate = 0.2
 EOF
 
-exec python3 -m autoresttest.autoresttest --skip-wizard --spec ${SCHEMA_FILE_PATH} --time ${TIME_SECONDS} ${EXTRA_CONFIGS}
+# AutoRestTest writes its results to /app/data/<spec file name without extension>
+SPEC_FILE_NAME=$(basename "${SCHEMA_FILE_PATH}")
+mkdir -p /app/data "${OUTPUT_FOLDER}"
+ln -sfn "${OUTPUT_FOLDER}" "/app/data/${SPEC_FILE_NAME%.*}"
+
+exec python3 -m autoresttest.autoresttest --skip-wizard --spec "${SCHEMA_FILE_PATH}" --time ${TIME_SECONDS} ${EXTRA_CONFIGS}
 SCRIPT
 
 RUN chmod +x run.sh
 
 ENTRYPOINT ["./run.sh"]
-

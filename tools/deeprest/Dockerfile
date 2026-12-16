@@ -57,6 +57,8 @@ specificationFileName: "${SPEC_NAME}"
 host: "http://${HOST}:${PORT}"
 EOF
 
+ln -s $OUTPUT_FOLDER /app/apis/sut/results/
+
 exec ./entrypoint.sh "$@"
 SCRIPT
 

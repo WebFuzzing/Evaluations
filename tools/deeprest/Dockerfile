@@ -4,15 +4,12 @@ FROM gradle:8.14-jdk17 AS java-builder
 
 RUN apt-get update && apt-get install -y git
 
-RUN git clone https://github.com/SeUniVr/RestTestGen.git
+WORKDIR /app
+
+RUN git clone https://github.com/SeUniVr/RestTestGen.git .
 
 #  Dec 14, 2025, v25.12
 RUN git checkout 63c1963473dc1b5de0bb2c217bf31f77c392cf84
-
-WORKDIR /app
-
-COPY build.gradle* ./
-COPY src/ ./src/
 
 RUN gradle clean build -x test
 
@@ -22,7 +19,7 @@ WORKDIR /app
 
 COPY --from=java-builder /app/build/libs/*-all.jar ./rtg.jar
 
-COPY ./src/main/python/deeprest /app
+COPY --from=java-builder /app/src/main/python/deeprest /app
 
 RUN apt-get update && apt-get install -y openjdk-17-jre-headless && rm -rf /var/lib/apt/lists/*
 RUN pip install --no-cache-dir -r requirements.txt
@@ -32,8 +29,6 @@ RUN chmod +x entrypoint.sh
 RUN mkfifo /app/j2p /app/p2j
 
 # Custom WFE configurations to pass parameters
-RUN touch rtg-config.yml
-
 RUN printf "apiUnderTest: sut\n" >> rtg-config.yml
 
 # Wrapper run at container start: sets up the SUT config from environment variables,
@@ -57,7 +52,8 @@ specificationFileName: "${SPEC_NAME}"
 host: "http://${HOST}:${PORT}"
 EOF
 
-ln -s $OUTPUT_FOLDER /app/apis/sut/results/
+# RestTestGen writes its results to /app/apis/sut/results/ : make that a link to the mounted ${OUTPUT_FOLDER}
+ln -sfn "$OUTPUT_FOLDER" /app/apis/sut/results
 
 exec ./entrypoint.sh "$@"
 SCRIPT

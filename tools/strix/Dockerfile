@@ -1,47 +1,80 @@
 # syntax=docker/dockerfile:1
+
+### This file was generated with Claude, to enable to run Strix inside a single Docker container.
+### Othrwise, would not be possible to put limits (eg CPU/memory) from run-tools.py
+
 # Strix (https://github.com/usestrix/strix): AI pentesting agents, here pointed at a REST API
 # through its OpenAPI schema plus the base URL of the running API.
 #
-# Strix runs its tools in a separate "sandbox" container that it starts itself through Docker.
-# So this container needs the host's Docker daemon:
-#    -v /var/run/docker.sock:/var/run/docker.sock
-# The sandbox image (STRIX_IMAGE, ~GBs) is pulled on the host at the first run.
+# Normally Strix starts a separate "sandbox" container (with the agents' tools) through the host's Docker.
+# Here instead everything runs in this single container, with no access to Docker:
+#  - the image is built from Strix's own sandbox image, so all the tools are already here
+#  - Strix is installed on top, and told to run the agents' commands locally, in this same container
+# This is not a setup supported by Strix: it relies on some of its internals (see /strix-wfe.py)
 #
-# Environment variables, besides the usual SCHEMA_FILE_PATH, HOST, PORT, TIME_SECONDS, OUTPUT_FOLDER, EXTRA_CONFIGS:
-#    LLM_NAME      model in LiteLLM format, e.g. openai/gpt-4o-mini  (passed to Strix as STRIX_LLM)
-#    LLM_API_KEY   API key of the LLM provider (read directly by Strix)
-#    LLM_API_BASE  optional, custom endpoint of the LLM provider (read directly by Strix)
+# Environment variables, besides the usual SCHEMA_FILE_PATH, HOST, PORT, OUTPUT_FOLDER, EXTRA_CONFIGS:
+#    LLM_NAME      model in LiteLLM format, e.g. ollama_chat/qwen3.8:27b  (passed to Strix as STRIX_LLM)
+#    LLM_API_BASE  endpoint of the LLM provider, e.g. http://host.docker.internal:11434 (read directly by Strix)
+#    LLM_API_KEY   API key of the LLM provider, not needed for local models (read directly by Strix)
 
-FROM docker:29-cli AS docker-cli
+# Dec 2026: the sandbox image used by strix-agent 1.8.0 (its STRIX_IMAGE default)
+FROM ghcr.io/usestrix/strix-sandbox:1.4.2
 
-FROM python:3.12-slim
+USER root
 
-# Strix refuses to start if the 'docker' CLI is not on the PATH (it then talks to the daemon via the socket)
-COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
-
+# Strix in its own virtual environment, separated from the one of the agents' tools (/app/.venv)
 # Dec 2026: 1.8.0 is the latest version on PyPI (1.8.1 is only tagged on GitHub)
-RUN pip install --no-cache-dir strix-agent==1.8.0
+RUN python3 -m venv /opt/strix && /opt/strix/bin/pip install --no-cache-dir strix-agent==1.8.0
 
-# Strix copies the OpenAPI schema to a temp folder in THIS container, and then asks the Docker daemon to
-# bind-mount that folder into the sandbox. But the daemon runs on the host, where that path does not exist.
-# So, register the same Docker backend under another name, declared as not supporting bind mounts:
-# Strix then uploads the schema into the sandbox instead (as it does for remote runtimes).
+# Launcher of Strix, registering a sandbox backend that runs the agents' commands in this container
 COPY <<'PY' /strix-wfe.py
 import sys
+from pathlib import Path
 
-from strix.runtime.backends import get_backend, register_backend
+from agents.sandbox.sandboxes.unix_local import (
+    UnixLocalSandboxClient,
+    UnixLocalSandboxClientOptions,
+    UnixLocalSandboxSession,
+)
 
-register_backend("docker-copy", get_backend("docker"), supports_bind_mounts=False)
+import strix.interface.main
+from strix.runtime.backends import register_backend
 
-from strix.interface.main import main
+# the module, not the function strix.interface.main (same name) that the package exports
+strix_main = sys.modules["strix.interface.main"]
+
+
+async def _local_backend(*, image, manifest, exposed_ports, bind_mounts=None):
+    # Keep the workspace in /workspace, where Strix tells the agents to look.
+    # With the default root "/workspace", the SDK would move it to a new temp folder instead.
+    manifest = manifest.model_copy(update={"root": "/workspace/"})
+    client = UnixLocalSandboxClient()
+    session = await client.create(
+        manifest=manifest, options=UnixLocalSandboxClientOptions(exposed_ports=exposed_ports)
+    )
+    await session.start()
+    return client, session
+
+
+# The SDK copies into the workspace only local folders under the current directory (the output folder),
+# but Strix stages the OpenAPI schema under /tmp. Its paths are all absolute: let them be read from anywhere.
+UnixLocalSandboxSession._manifest_base_dir = lambda self: Path("/")
+
+
+# not supporting bind mounts: local sources (e.g., the OpenAPI schema) are copied into the workspace
+register_backend("local", _local_backend, supports_bind_mounts=False)
+
+# at startup, Strix checks for the Docker CLI and pulls the sandbox image: not needed here
+strix_main.check_docker_installed = lambda: None
+strix_main.pull_docker_image = lambda: None
 
 sys.argv[0] = "strix"
-sys.exit(main())
+sys.exit(strix_main.main())
 PY
 
-# Wrapper run at container start. There is no time budget here: Strix has no such option, and the run is
-# stopped from outside when it goes over time. When stopped, the signal is passed on to Strix (which then
-# saves its results with status "interrupted"), and any sandbox container left behind is removed.
+# Wrapper run at container start (after the sandbox's own entrypoint, which starts the Caido proxy).
+# There is no time budget here: Strix has no such option, and the run is stopped from outside when it
+# goes over time. When stopped, the signal is passed on to Strix, which then saves its results.
 COPY <<'SCRIPT' /run.sh
 #!/bin/sh
 
@@ -49,20 +82,32 @@ mkdir -p "${OUTPUT_FOLDER}"
 # results are written under ./strix_runs/<run-name>/
 cd "${OUTPUT_FOLDER}"
 
+# The sandbox entrypoint routes all HTTP traffic through the Caido proxy. That is for the agents'
+# commands only (Strix sets it again for them): Strix's own calls, e.g. to the LLM, go direct.
+unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY all_proxy NO_PROXY no_proxy
+
 # Strix reads LLM_API_KEY and LLM_API_BASE directly from the environment, with these same names.
 # Only the model name needs mapping.
 export STRIX_LLM="${LLM_NAME}"
-# an empty LLM_API_BASE would be taken as the endpoint: drop it, to use the provider's default one
+# an empty value would be taken as the endpoint/key: drop them, to use the provider's defaults
 if [ -z "${LLM_API_BASE}" ]; then
     unset LLM_API_BASE
 fi
+if [ -z "${LLM_API_KEY}" ]; then
+    unset LLM_API_KEY
+fi
 
-export STRIX_RUNTIME_BACKEND=docker-copy
+# Strix abandons an LLM turn if no output arrives within 120s, or if the turn lasts over 600s. Fine for cloud
+# models, but a local model can take several minutes just to read Strix's first prompt (~60k tokens).
+# So, no such limits by default (0 = disabled), and a long timeout for each request.
+export LLM_STREAM_FIRST_EVENT_TIMEOUT="${LLM_STREAM_FIRST_EVENT_TIMEOUT:-0}"
+export LLM_STREAM_TOTAL_TIMEOUT="${LLM_STREAM_TOTAL_TIMEOUT:-0}"
+export LLM_TIMEOUT="${LLM_TIMEOUT:-1800}"
+
+export STRIX_RUNTIME_BACKEND=local
 export STRIX_TELEMETRY="${STRIX_TELEMETRY:-0}"
-# label put on the sandbox container, to find it for clean up. hostname is the id of this container
-export STRIX_RUN_ID="wfe-$(hostname)"
 
-python3 /strix-wfe.py \
+/opt/strix/bin/python /strix-wfe.py \
     --non-interactive \
     --target "${SCHEMA_FILE_PATH}" \
     --target "http://${HOST}:${PORT}" \
@@ -79,11 +124,11 @@ while kill -0 "$pid" 2>/dev/null; do
     status=$?
 done
 
-docker ps -aq --filter "label=strix-run-id=${STRIX_RUN_ID}" | xargs -r docker rm -f > /dev/null 2>&1
-
 exit $status
 SCRIPT
 
 RUN chmod +x /run.sh
 
-ENTRYPOINT ["/run.sh"]
+USER pentester
+
+ENTRYPOINT ["docker-entrypoint.sh", "/run.sh"]

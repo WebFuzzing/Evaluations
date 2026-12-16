@@ -30,4 +30,9 @@ RUN chmod +x entrypoint.sh
 
 RUN mkfifo /app/j2p /app/p2j
 
+# Custom WFE configurations to pass parameters
+RUN touch rtg-config.yml
+
+RUN cat "apiUnderTest: sut\n" >> rtg-config.yml
+
 ENTRYPOINT ["./entrypoint.sh"]

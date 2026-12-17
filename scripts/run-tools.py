@@ -11,8 +11,9 @@ import math
 import subprocess
 import re
 
-from dotenv import load_dotenv
-load_dotenv()
+# Note: this would require a pip install
+# from dotenv import load_dotenv
+# load_dotenv()
 
 # The version of Web Fuzzing Evaluations we are using in this study.
 WFE_VERSION = "0.2.0"
@@ -123,6 +124,29 @@ if len(sys.argv) > N_PARAMS:
             print(*LABELS)
             exit(1)
 
+
+def load_env_file(path=".env"):
+    """Minimal .env reader: KEY=VALUE lines, '#' comments, optional quotes.
+    Variables already set in the environment take precedence."""
+    if not os.path.isfile(path):
+        return
+    with open(path) as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, _, value = line.partition("=")
+            key = key.strip().removeprefix("export ").strip()
+            value = value.strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+                value = value[1:-1]
+            os.environ.setdefault(key, value)
+
+load_env_file()
+
+
+if not OLLAMA and not os.environ.get("LLM_API_KEY"):
+    raise SystemExit("LLMs providers besides Ollama (e.g., 'deepseek') require LLM_API_KEY, e.g., in a .env file")
 
 # WFD is going to be automatically installed via Docker
 WFD_DIR = BASE_DIR + "/wfd"
@@ -522,7 +546,7 @@ def getDockerToolSetup(testdir,outputFolder,timeSeconds,host,port,sut,extra_conf
      else:
          s += " -e LLM_NAME=deepseek-flash \\\n"
          s += " -e LLM_API_BASE=https://api.deepseek.com  \\\n"
-         s += " -e LLM_API_KEY=" + os.environ.get("LLM_API_KEY","FIXME creates .env file with LLM_API_KEY") + " \\\n"
+         s += " -e LLM_API_KEY=" + os.environ.get("LLM_API_KEY","\"FIXME creates .env file with LLM_API_KEY\"") + " \\\n"
 
 
      if sut.auth:

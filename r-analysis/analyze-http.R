@@ -16,7 +16,11 @@ init <- function(rawDataPath = RESULT_DIR_IN, dataOutPath = RESULT_DIR_OUT) {
   TABLE <- appendPaths(dataOutPath, DATA_FILE_NAME)
   unlink(TABLE)
 
-  wfdDir <- Sys.glob(file.path(rawDataPath, "*", "wfd"))[1]
+  patterns <- c(
+    file.path(rawDataPath, "wfd"),
+    file.path(rawDataPath, "*", "wfd"),
+  )
+  wfdDir <- unlist(lapply(patterns, Sys.glob))[1]
 
   tryCatch({
     sink(TABLE, append = TRUE, split = TRUE)

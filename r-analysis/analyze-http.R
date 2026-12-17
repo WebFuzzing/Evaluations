@@ -116,6 +116,7 @@ checkData <- function(dataOutPath = RESULT_DIR_OUT) {
 # Y axis represents the average for a 'tool', based on the data-points in timeSeries for TOOL=tool.
 #   The average here is the average of the averages over the distincts SUTS, where values are then scaled as percentage
 #   based on how many distinct endpoints each SUT has (eg, as done in http_covered2xx).
+#   If a tool has no data for a SUT, it is considered a 0 value.
 #   Not all timeSeries values have full length to reach the 'cutoff'.
 #   In those cases, values should be padded based on last value in the series.
 #   To avoid having lot of empty space, Y is cut between min y and max y values in all data.
@@ -127,7 +128,73 @@ time2xxGraph <- function(
   cutoff, # max X value.
   graphFileName  # output file name, typically ending with ".pdf"
 ){
+  if (minuteIntervals <= 0 || cutoff < minuteIntervals) {
+    stop("Invalid minuteIntervals=", minuteIntervals, " and cutoff=", cutoff)
+  }
 
+  # minutes to plot, eg 3,6,9,10 for minuteIntervals=3 and cutoff=10
+  xs <- unique(c(seq(minuteIntervals, cutoff, by = minuteIntervals), cutoff))
+
+  # value of a series at each minute in xs, padded with its last value if too short.
+  # index i in the series represents minute i, ie position i+1 in the vector
+  valuesAt <- function(series) {
+    v <- as.numeric(strsplit(series, "|", fixed = TRUE)[[1]])
+    if (length(v) == 0 || anyNA(v)) {
+      stop("Invalid time series: ", series)
+    }
+    v[pmin(xs + 1, length(v))]
+  }
+
+  tools <- sort(unique(dt$TOOL))
+  suts <- sort(unique(dt$SUT))
+
+  # matrix: one row per tool, one column per X value
+  ys <- t(vapply(tools, function(tool) {
+    perSut <- lapply(suts, function(s) {
+      mask <- dt$TOOL == tool & dt$SUT == s
+      if (!any(mask)) {
+        # no data for this tool on this SUT: counts as 0
+        return(rep(0, length(xs)))
+      }
+      total <- unique(dt$ENDPOINTS[mask])[1]
+      runs <- vapply(as.character(dt$TIME2xx[mask]), valuesAt, numeric(length(xs)))
+      # average over the repetitions on this SUT, as a percentage of its endpoints
+      rowMeans(matrix(runs, nrow = length(xs))) / total * 100
+    })
+    # average of the averages over all the SUTs
+    rowMeans(matrix(unlist(perSut), nrow = length(xs)))
+  }, numeric(length(xs))))
+  ys <- matrix(ys, nrow = length(tools))
+
+  n <- length(tools)
+  colors <- rep(c("#1b9e77", "#d95f02", "#7570b3", "#e7298a", "#66a61e", "#e6ab02", "#a6761d", "#666666"),
+                length.out = n)
+  ltys <- rep(1:6, length.out = n)
+  pchs <- rep(c(15:18, 0:2, 5, 6), length.out = n)
+
+  # Y cut between min and max of the data, plus some headroom on top for the legend, to avoid it covering lines
+  yMin <- min(ys)
+  yMax <- max(ys)
+  span <- max(yMax - yMin, 1)
+  yMax <- yMax + span * 0.07 * (n + 1)
+
+  pdf(graphFileName)
+  tryCatch({
+    plot(NULL,
+         xlim = range(xs), ylim = c(yMin, yMax),
+         xlab = "Time (minutes)", ylab = "Average 2xx endpoint coverage (%)",
+         xaxt = "n")
+    axis(1, at = xs)
+    for (i in seq_len(n)) {
+      lines(xs, ys[i, ], col = colors[i], lty = ltys[i], lwd = 2)
+      points(xs, ys[i, ], col = colors[i], pch = pchs[i])
+    }
+    legend("topleft", legend = tools, col = colors, lty = ltys, pch = pchs, lwd = 2, bty = "n")
+  }, finally = {
+    dev.off()
+  })
+
+  invisible(ys)
 }
 
 

@@ -1,14 +1,14 @@
-source("r-analysis/commons.R")
+source("commons.R")
 
 setup <- function(source,target){
 
-  source("r-analysis/analyze-http.R")
+  source("analyze-http.R")
   init(source,target)
 
-  source("r-analysis/analyze-jacoco.R")
+  source("analyze-jacoco.R")
   init(source,target)
 
-  source("r-analysis/analyze-wfc.R")
+  source("analyze-wfc.R")
   init(source,target)
 }
 
@@ -37,13 +37,13 @@ TOP3 <- "top3"
 
 
 initTop3 <- function(){
-  target <- appendPaths("./results", TOP3)
+  target <- appendPaths("../results", TOP3)
   dir.create(target, showWarnings = FALSE)
   setup("~/WORK/EXPERIMENTS/2027-llm/top3_0_4_1h", target)
 }
 
 
 verifyAll <- function(){
-  verifyCSV(paste0("./results/",TOP3,"/data_http_bb.csv"), SUTS)
-  verifyCSV(paste0("./results/",TOP3,"/data_jacoco_bb.csv"), SUTS)
+  verifyCSV(paste0("../results/",TOP3,"/data_http_bb.csv"), SUTS)
+  verifyCSV(paste0("../results/",TOP3,"/data_jacoco_bb.csv"), SUTS)
 }

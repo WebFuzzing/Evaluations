@@ -39,12 +39,12 @@ verifyCSV <- function(path, expectedSuts){
 TOP3 <- "top3"
 
 
-init <- function(){
+initTop3 <- function(){
   setup("~/WORK/EXPERIMENTS/2027-llm/top3_0_4_1h", appendPaths("./results", TOP3))
 }
 
 
-verify <- function(){
+verifyAll <- function(){
   verifyCSV(paste0("./results/",TOP3,"/data_http_bb.csv"), SUTS)
   verifyCSV(paste0("./results/",TOP3,"/data_jacoco_bb.csv"), SUTS)
 }

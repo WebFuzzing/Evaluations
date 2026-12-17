@@ -18,7 +18,7 @@ init <- function(rawDataPath = RESULT_DIR_IN, dataOutPath = RESULT_DIR_OUT) {
 
   patterns <- c(
     file.path(rawDataPath, "wfd"),
-    file.path(rawDataPath, "*", "wfd"),
+    file.path(rawDataPath, "*", "wfd")
   )
   wfdDir <- unlist(lapply(patterns, Sys.glob))[1]
 

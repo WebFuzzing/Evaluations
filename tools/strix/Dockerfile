@@ -111,6 +111,7 @@ export STRIX_TELEMETRY="${STRIX_TELEMETRY:-0}"
     --non-interactive \
     --target "${SCHEMA_FILE_PATH}" \
     --target "http://${HOST}:${PORT}" \
+    ${AUTH_FILE_PATH:+--instruction} ${AUTH_FILE_PATH:+"Perform authentication using credentials as specified in Web Fuzzing Commons (WFC) file at: ${AUTH_FILE_PATH}"} \
     ${EXTRA_CONFIGS} &
 pid=$!
 

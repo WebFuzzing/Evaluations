@@ -11,6 +11,9 @@ import math
 import subprocess
 import re
 
+from dotenv import load_dotenv
+load_dotenv()
+
 # The version of Web Fuzzing Evaluations we are using in this study.
 WFE_VERSION = "0.2.0"
 
@@ -30,7 +33,8 @@ DOCKER_OUTPUT_FOLDER = "/output"
 LABEL_tools = "tools"
 LABEL_suts = "suts"
 LABEL_debug = "debug"
-LABELS = [LABEL_tools,LABEL_suts]
+LABEL_deepseek = "deepseek"
+LABELS = [LABEL_tools,LABEL_suts,LABEL_debug,LABEL_deepseek]
 
 N_PARAMS = 5
 
@@ -77,6 +81,10 @@ SUT_FILTER = None
 # Typically, more data is generated as output
 DEBUG=False
 
+OLLAMA=True
+
+OLLAMA_MODEL="qwen3.8:27b"
+
 ### Derived named variables ###
 if len(sys.argv) > N_PARAMS:
     options = sys.argv[N_PARAMS:]
@@ -90,6 +98,12 @@ if len(sys.argv) > N_PARAMS:
             if sep:
                 raise SystemExit(f"Option '{LABEL_debug}' must not have a value (got {opt!r})")
             DEBUG = True
+            continue
+
+        if key == LABEL_deepseek:
+            if sep:
+                raise SystemExit(f"Option '{LABEL_deepseek}' must not have a value (got {opt!r})")
+            OLLAMA = False
             continue
 
         if not sep:
@@ -499,6 +513,17 @@ def getDockerToolSetup(testdir,outputFolder,timeSeconds,host,port,sut,extra_conf
      s += " -e PORT="+ str(port) + " \\\n"
      s += " -e SCHEMA_FILE_PATH=\"" + schemasFolder + "/" +sut.name + "." +sut.schemaformat + "\" \\\n"
      s += " -e EXTRA_CONFIGS=\"" + extra_config + "\" \\\n"
+
+     # LLMs
+     if OLLAMA:
+         s += " -e LLM_NAME=" + OLLAMA_MODEL + " \\\n"
+         s += " -e LLM_API_BASE=http://" + LOCALHOST + ":11434/v1  \\\n"
+         s += " -e LLM_API_KEY=placeholder_key \\\n"
+     else:
+         s += " -e LLM_NAME=deepseek-flash \\\n"
+         s += " -e LLM_API_BASE=https://api.deepseek.com  \\\n"
+         s += " -e LLM_API_KEY=" + os.environ.get("LLM_API_KEY","FIXME creates .env file with LLM_API_KEY") + " \\\n"
+
 
      if sut.auth:
         s += " -e AUTH_FILE_PATH=\"" + authTarget + "\" \\\n"

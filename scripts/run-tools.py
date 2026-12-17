@@ -10,6 +10,9 @@ import shutil
 import math
 import subprocess
 import re
+import json
+import urllib.request
+import urllib.error
 
 # Note: this would require a pip install
 # from dotenv import load_dotenv
@@ -148,6 +151,60 @@ load_env_file(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
 if not OLLAMA and not os.environ.get("LLM_API_KEY"):
     raise SystemExit("LLMs providers besides Ollama (e.g., 'deepseek') require LLM_API_KEY, e.g., in a .env file")
+
+
+# Ollama as seen from this machine (the tools in Docker reach it via LOCALHOST instead)
+OLLAMA_URL = "http://localhost:11434"
+
+def ensure_ollama_model(model):
+    """Make sure Ollama is running and has the model, downloading it if missing."""
+    # Ollama gives the tag "latest" to a model named without one
+    wanted = model if ":" in model else model + ":latest"
+
+    try:
+        with urllib.request.urlopen(OLLAMA_URL + "/api/tags", timeout=10) as response:
+            installed = [m["name"] for m in json.load(response)["models"]]
+    except (urllib.error.URLError, OSError) as e:
+        raise SystemExit(f"Cannot connect to Ollama at {OLLAMA_URL}. Is it running? ({e})")
+
+    if wanted in installed:
+        print(f"Ollama model available: {wanted}")
+        return
+
+    print(f"Ollama model {wanted} not found locally. Downloading it (this can take a while)...")
+    request = urllib.request.Request(
+        OLLAMA_URL + "/api/pull",
+        data=json.dumps({"model": wanted, "stream": True}).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        # Ollama streams its progress as one JSON object per line
+        with urllib.request.urlopen(request) as response:
+            last_status = None
+            last_percent = -10
+            for line in response:
+                if not line.strip():
+                    continue
+                progress = json.loads(line)
+                if "error" in progress:
+                    raise SystemExit(f"Ollama failed to download {wanted}: {progress['error']}")
+                status = progress.get("status", "")
+                if progress.get("total") and progress.get("completed") is not None:
+                    percent = int(100 * progress["completed"] / progress["total"])
+                    if status != last_status or percent >= last_percent + 10:
+                        print(f"  {status}: {percent}%", flush=True)
+                        last_percent = percent
+                elif status != last_status:
+                    print(f"  {status}", flush=True)
+                    last_percent = -10
+                last_status = status
+    except (urllib.error.URLError, OSError) as e:
+        raise SystemExit(f"Failed to download Ollama model {wanted}: {e}")
+
+    print(f"Ollama model downloaded: {wanted}")
+
+if OLLAMA:
+    ensure_ollama_model(OLLAMA_MODEL)
 
 # WFD is going to be automatically installed via Docker
 WFD_DIR = BASE_DIR + "/wfd"

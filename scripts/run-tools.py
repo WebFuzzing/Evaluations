@@ -740,10 +740,14 @@ install_WFD()
 # tools to use. comment out the ones which should not be used for these experiments
 TOOLS = [
     Tool("aratrl","aratrl",""),
+    Tool("autoresttest","autoresttest",""),
     Tool("cats","cats",""),
+    Tool("deeprest","deeprest",""),
     Tool("evomaster","evomaster",""),
+    Tool("restest","restest",""),
     Tool("restler","restler",""),
     Tool("schemathesis","schemathesis",""),
+    Tool("strix","strix",""),
     Tool("wuppiefuzz","wuppiefuzz","")
 ]
 

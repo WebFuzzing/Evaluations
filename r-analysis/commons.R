@@ -102,3 +102,13 @@ areInTheSubset <- function(x,y){
   }
   return(result)
 }
+
+### concatenate a file to a path (or another path), handling /
+appendPaths <- function(path, file){
+  # Remove trailing slashes from path
+  path <- sub("/+$", "", path)
+  # Remove leading slashes from file
+  file <- sub("^/+", "", file)
+  # Join with a single slash
+  paste0(path, "/", file)
+}

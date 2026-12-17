@@ -7,7 +7,7 @@ source("commons.R")
 library("jsonlite")
 library("sets")
 
-DATA_FILE <- paste0(RESULT_DIR_OUT, "/data_wfc_report.csv")
+DATA_FILE_NAME <- "/data_wfc_report.csv"
 
 # Read the content of the fault_categories_<version>.json file in the current folder.
 # The file is expected to have a list of object, where each object all contains the same fields.
@@ -84,9 +84,9 @@ targetFolderName <- function(path, base, level) {
 }
 
 ## Gather data from all report.json files into a single CSV file
-init <- function() {
+init <- function(rawDataPath = RESULT_DIR_IN, dataOutPath = RESULT_DIR_OUT) {
 
-  TABLE <- DATA_FILE
+  TABLE <- appendPaths(dataOutPath, DATA_FILE_NAME)
   unlink(TABLE)
 
   tryCatch({
@@ -102,7 +102,7 @@ init <- function() {
 
     cat("\n")
 
-    for (path in sort(list.files(RESULT_DIR_IN, recursive = TRUE, full.names = TRUE, pattern = "^.*report.json$"))) {
+    for (path in sort(list.files(rawDataPath, recursive = TRUE, full.names = TRUE, pattern = "^.*report.json$"))) {
 
       sut  <- targetFolderName(path, "tests", 2)
       tool <-  targetFolderName(path, "tests", 1)
@@ -476,8 +476,8 @@ multiToolFaultComparison <- function(
 }
 
 
-all <- function(){
-  DATA_FILE <- paste0(RESULT_DIR_OUT, "/data_wfc_report.csv")
+all <- function(dataOutPath = RESULT_DIR_OUT){
+  DATA_FILE <- appendPaths(dataOutPath, DATA_FILE_NAME)
 
   multiToolFaultComparison(DATA_FILE, "comparisonFaults","tex")
   multiToolFaultComparison(DATA_FILE, "comparisonFaults","md")

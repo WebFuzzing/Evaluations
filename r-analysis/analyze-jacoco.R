@@ -6,15 +6,13 @@
 source("commons.R")
 source("tables-comparison.R")
 
-DATA_FILE <- paste(RESULT_DIR_OUT, "/data_jacoco_bb.csv", sep = "")
-DATA_JACOCO_BB_CSV_FILE <- DATA_FILE
-
+DATA_FILE_NAME <- "/data_jacoco_bb.csv"
 
 ## init raw  coverage file to DATA_FILE based on results produced by jacoco
-init <- function() {
+init <- function(rawDataPath = RESULT_DIR_IN, dataOutPath = RESULT_DIR_OUT) {
 
   ## jvm jacoco
-  TABLE <- DATA_FILE
+  TABLE <- appendPaths(dataOutPath, DATA_FILE_NAME)
   unlink(TABLE)
 
   tryCatch({
@@ -22,7 +20,7 @@ init <- function() {
 
     cat("SUT,TOOL,LINES,COVERED,FILENAME\n")
 
-    for (table in sort(list.files(RESULT_DIR_IN, recursive = TRUE, full.names = TRUE, pattern = "^.*jacoco.csv$"))) {
+    for (table in sort(list.files(rawDataPath, recursive = TRUE, full.names = TRUE, pattern = "^.*jacoco.csv$"))) {
 
       dt <- read.csv(table, header = T)
       fileName <- basename(table)
@@ -41,14 +39,12 @@ init <- function() {
   })
 }
 
-checkData <- function() {
+checkData <- function(dataOutPath = RESULT_DIR_OUT) {
 
-  dt <- read.csv(DATA_FILE, header = T)
+  dt <- read.csv(appendPaths(dataOutPath, DATA_FILE_NAME), header = T)
 
   tools <- sort(unique(dt$TOOL))
   suts <- sort(unique(dt$SUT))
-
-
 
   for (s in suts) {
     cat("\n")
@@ -104,9 +100,9 @@ jacoco_computeCoverage <- function(dt, mask) {
 
 
 ################################################################
-all <- function() {
+all <- function(dataOutPath = RESULT_DIR_OUT) {
 
-  dt <- read.csv(DATA_FILE, header = T)
+  dt <- read.csv(appendPaths(dataOutPath, DATA_FILE_NAME), header = T)
 
   resultsLambda <- jacoco_computeCoverage
 

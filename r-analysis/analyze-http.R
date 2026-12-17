@@ -8,16 +8,15 @@ source("tables-comparison.R")
 library("jsonlite")
 library(yaml)
 
-DATA_FILE <- paste0(RESULT_DIR_OUT, "/data_http_bb.csv")
-DATA_HTTP_BB_CSV_FILE <- DATA_FILE
+DATA_FILE_NAME <- "/data_http_bb.csv"
 
-WFD_DIR <- Sys.glob(file.path(RESULT_DIR_IN, "*", "wfd"))[1]
+## aggregate raw coverage to file based on results produced by HTTP Proxy
+init <- function(rawDataPath = RESULT_DIR_IN, dataOutPath = RESULT_DIR_OUT) {
 
-## init raw  coverage file to DATA_FILE based on results produced by HTTP Proxy
-init <- function() {
-
-  TABLE <- DATA_FILE
+  TABLE <- appendPaths(dataOutPath, DATA_FILE_NAME)
   unlink(TABLE)
+
+  wfdDir <- Sys.glob(file.path(rawDataPath, "*", "wfd"))[1]
 
   tryCatch({
     sink(TABLE, append = TRUE, split = TRUE)
@@ -27,7 +26,7 @@ init <- function() {
     # map from SUT name to endpoints verb:path
     endpoints <- list()
 
-    for (table in sort(list.files(RESULT_DIR_IN, recursive = TRUE, full.names = TRUE, pattern = "^.*minlog.csv$"))) {
+    for (table in sort(list.files(rawDataPath, recursive = TRUE, full.names = TRUE, pattern = "^.*minlog.csv$"))) {
 
       #status_code,path,request.method
       dt <- read.csv(table, header = T)
@@ -47,7 +46,7 @@ init <- function() {
 
       if(! hasName(endpoints,sut)){
          # we need to analyze an OpenAPI schema only once
-         endpoints[[sut]] <- collectEndpointInfo(sut)
+         endpoints[[sut]] <- collectEndpointInfo(sut,wfdDir)
       }
       ep <- endpoints[[sut]]
       cat(",",length(ep),sep="")
@@ -64,9 +63,9 @@ init <- function() {
   })
 }
 
-checkData <- function() {
+checkData <- function(dataOutPath = RESULT_DIR_OUT) {
 
-  dt <- read.csv(DATA_FILE, header = T)
+  dt <- read.csv(appendPaths(dataOutPath, DATA_FILE_NAME), header = T)
 
   tools <- sort(unique(dt$TOOL))
   suts <- sort(unique(dt$SUT))
@@ -133,9 +132,9 @@ hasAnyMatch <- function(endpoint,dt,codeMin,codeMax){
 }
 
 
-collectEndpointInfo <- function(sut){
+collectEndpointInfo <- function(sut,wfdDir){
 
-    schema <- readSchema(sut)
+    schema <- readSchema(sut,wfdDir)
 
     # OpenAPI v2
     basePath <- schema$basePath
@@ -224,9 +223,9 @@ pathToRegex <- function(path) {
   paste0("^", path, "(?:[?#].*)?$")
 }
 
-readSchema <- function(base_name) {
+readSchema <- function(base_name,wfdDir) {
 
-  schema_folder <- paste0(WFD_DIR,"/openapi/")
+  schema_folder <- paste0(wfdDir,"/openapi/")
   json_file <- paste0(schema_folder,base_name, ".json")
   yaml_file <- paste0(schema_folder,base_name, ".yaml")
 
@@ -266,11 +265,9 @@ http_covered500 <- function(dt,mask){
 }
 
 ################################################################
-all <- function() {
+all <- function(dataOutPath = RESULT_DIR_OUT) {
 
-  dt <- read.csv(DATA_FILE, header = T)
-
-
+  dt <- read.csv(appendPaths(dataOutPath, DATA_FILE_NAME), header = T)
 
   suts <- sort(unique(dt$SUT))
 

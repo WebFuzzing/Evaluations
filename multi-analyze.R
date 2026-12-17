@@ -1,18 +1,13 @@
 setup <- function(source,target){
-  cwd <- getwd()
 
-  setwd("r-analysis")
-
-  source("analyze-http.R")
+  source("r-analysis/analyze-http.R")
   init(source,target)
 
-  source("analyze-jacoco.R")
+  source("r-analysis/analyze-jacoco.R")
   init(source,target)
 
-  source("analyze-wfc.R")
+  source("r-analysis/analyze-wfc.R")
   init(source,target)
-
-  setwd(cwd)
 }
 
 verifyCSV <- function(path, expectedSuts){
@@ -40,7 +35,9 @@ TOP3 <- "top3"
 
 
 initTop3 <- function(){
-  setup("~/WORK/EXPERIMENTS/2027-llm/top3_0_4_1h", appendPaths("./results", TOP3))
+  target <- appendPaths("./results", TOP3)
+  dir.create(target, showWarnings = FALSE)
+  setup("~/WORK/EXPERIMENTS/2027-llm/top3_0_4_1h", target)
 }
 
 

@@ -142,7 +142,8 @@ def load_env_file(path=".env"):
                 value = value[1:-1]
             os.environ.setdefault(key, value)
 
-load_env_file()
+# .env in the same folder as this script (next to .env.example), whatever folder this script is run from
+load_env_file(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
 
 if not OLLAMA and not os.environ.get("LLM_API_KEY"):

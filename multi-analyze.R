@@ -1,3 +1,5 @@
+source("r-analysis/commons.R")
+
 setup <- function(source,target){
 
   source("r-analysis/analyze-http.R")

@@ -11,7 +11,9 @@ RUN git clone https://github.com/selab-gatech/autoresttest.git .
 #  Oct 10 2026
 RUN git checkout rest-league-2027
 
-RUN pip install --no-cache-dir -r requirements.txt
+# requirements.txt starts with "python==3.10.14", which is not a package pip can install (the base image
+# already provides Python 3.10): skip that line
+RUN grep -v '^python==' requirements.txt > /tmp/requirements.txt && pip install --no-cache-dir -r /tmp/requirements.txt
 
 ENV PYTHONPATH=/app/src
 
@@ -20,6 +22,14 @@ ENV PYTHONPATH=/app/src
 COPY <<'SCRIPT' /app/run.sh
 #!/bin/sh
 set -e
+
+# LLM settings, same convention as for Strix:
+#    LLM_NAME      model name, as the provider calls it, e.g. qwen4:35b-a3b or deepseek-flash
+#    LLM_API_BASE  OpenAI-compatible base URL of the provider, e.g. http://host.docker.internal:11434/v1 (Ollama)
+#                  or https://api.deepseek.com
+#    LLM_API_KEY   API key of the provider. AutoRestTest reads it from API_KEY, and requires it unless the
+#                  LLM is on localhost: so, for a local model like Ollama reached from here, any dummy value
+export API_KEY="${LLM_API_KEY}"
 
 # Besides the custom options, the loader requires the following settings to be present
 # (no defaults in the code): values taken from configurations.toml.example.

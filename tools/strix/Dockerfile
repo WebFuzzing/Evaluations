@@ -13,9 +13,11 @@
 # This is not a setup supported by Strix: it relies on some of its internals (see /strix-wfe.py)
 #
 # Environment variables, besides the usual SCHEMA_FILE_PATH, HOST, PORT, OUTPUT_FOLDER, EXTRA_CONFIGS:
-#    LLM_NAME      model in LiteLLM format, e.g. ollama_chat/qwen3.8:27b  (passed to Strix as STRIX_LLM)
-#    LLM_API_BASE  endpoint of the LLM provider, e.g. http://host.docker.internal:11434 (read directly by Strix)
-#    LLM_API_KEY   API key of the LLM provider, not needed for local models (read directly by Strix)
+#    LLM_NAME      model name, as the provider calls it, e.g. qwen4:35b-a3b or deepseek-flash
+#    LLM_API_BASE  OpenAI-compatible base URL of the provider, e.g. http://host.docker.internal:11434/v1 (Ollama)
+#                  or https://api.deepseek.com
+#    LLM_API_KEY   API key of the provider (for a local model like Ollama, any dummy value)
+# Same convention as for AutoRestTest.
 
 # Dec 2026: the sandbox image used by strix-agent 1.8.0 (its STRIX_IMAGE default)
 FROM ghcr.io/usestrix/strix-sandbox:1.4.2
@@ -87,8 +89,9 @@ cd "${OUTPUT_FOLDER}"
 unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY all_proxy NO_PROXY no_proxy
 
 # Strix reads LLM_API_KEY and LLM_API_BASE directly from the environment, with these same names.
-# Only the model name needs mapping.
-export STRIX_LLM="${LLM_NAME}"
+# Only the model name needs mapping: the "openai/" prefix tells Strix to use the OpenAI-compatible
+# endpoint at LLM_API_BASE, whatever the provider (Ollama, DeepSeek, OpenRouter, vLLM, ...)
+export STRIX_LLM="openai/${LLM_NAME}"
 # an empty value would be taken as the endpoint/key: drop them, to use the provider's defaults
 if [ -z "${LLM_API_BASE}" ]; then
     unset LLM_API_BASE

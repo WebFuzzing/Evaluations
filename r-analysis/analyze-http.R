@@ -21,7 +21,7 @@ init <- function(rawDataPath = RESULT_DIR_IN, dataOutPath = RESULT_DIR_OUT) {
   tryCatch({
     sink(TABLE, append = TRUE, split = TRUE)
 
-    cat("SUT,TOOL,CALLS,ENDPOINTS,COVERED2xx,COVERED500\n")
+    cat("SUT,TOOL,CALLS,ENDPOINTS,COVERED2xx,COVERED500,TIME2xx,TIME500\n")
 
     # map from SUT name to endpoints verb:path
     endpoints <- list()
@@ -51,11 +51,18 @@ init <- function(rawDataPath = RESULT_DIR_IN, dataOutPath = RESULT_DIR_OUT) {
       ep <- endpoints[[sut]]
       cat(",",length(ep),sep="")
 
-      ok2xx   <- purrr::map_lgl(ep, ~ hasAnyMatch(.x, dt, 200, 299))
-      fail500 <- purrr::map_lgl(ep, ~ hasAnyMatch(.x, dt, 500, 500))
+      # for each endpoint, the elapsed seconds of its first matching call (Inf if never matched)
+      elapsed <- elapsedSeconds(dt)
+      first2xx <- purrr::map_dbl(ep, ~ firstMatchTime(.x, dt, elapsed, 200, 299))
+      first500 <- purrr::map_dbl(ep, ~ firstMatchTime(.x, dt, elapsed, 500, 500))
+
+      ok2xx   <- is.finite(first2xx)
+      fail500 <- is.finite(first500)
 
       cat(",", sum(ok2xx),sep="")
       cat(",", sum(fail500),sep="")
+      cat(",", timeSeries(first2xx, elapsed), sep="")
+      cat(",", timeSeries(first500, elapsed), sep="")
       cat("\n")
     }
   }, finally = {
@@ -129,6 +136,50 @@ hasAnyMatch <- function(endpoint,dt,codeMin,codeMax){
                    dt$status_code >= codeMin &
                    dt$status_code <= codeMax, ]
     return(any(grepl(regex, filtered$path)))
+}
+
+## seconds elapsed since the first logged call, for each row of dt
+elapsedSeconds <- function(dt){
+    if (!("timestamp_seconds" %in% names(dt))) {
+        stop("Missing column timestamp_seconds")
+    }
+    ts <- as.numeric(dt$timestamp_seconds)
+    if (anyNA(ts)) {
+        stop("Missing/invalid values in timestamp_seconds")
+    }
+    if (length(ts) == 0) {
+        return(numeric(0))
+    }
+    return(ts - min(ts))
+}
+
+## elapsed seconds of the earliest call matching the endpoint with a status in [codeMin,codeMax].
+## Inf if there is no such call
+firstMatchTime <- function(endpoint, dt, elapsed, codeMin, codeMax){
+
+    verbPath <- splitEndpoint(endpoint)
+    regex <- pathToRegex(verbPath[[2]])
+
+    mask <- dt$method == verbPath[[1]] &
+            dt$status_code >= codeMin &
+            dt$status_code <= codeMax
+    mask[is.na(mask)] <- FALSE
+    matched <- mask & grepl(regex, dt$path)
+
+    if (!any(matched)) {
+        return(Inf)
+    }
+    return(min(elapsed[matched]))
+}
+
+## Given the first-match times of each endpoint, build a "|" separated list where
+## index i (starting from 0) is the number of endpoints covered within i minutes
+## (ie, elapsed <= 60*i). The last element covers the whole log, so equals the final count.
+## For an empty log, it is just "0"
+timeSeries <- function(firstTimes, elapsed){
+    minutes <- if (length(elapsed) == 0) 0 else ceiling(max(elapsed) / 60)
+    values <- vapply(0:minutes, function(i) sum(firstTimes <= 60 * i), numeric(1))
+    return(paste(values, collapse = "|"))
 }
 
 

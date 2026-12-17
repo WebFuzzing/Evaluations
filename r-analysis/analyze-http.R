@@ -108,6 +108,28 @@ checkData <- function(dataOutPath = RESULT_DIR_OUT) {
 
 }
 
+#################################################################################
+# Create a time graph, in PDF format. for the timeSeries dt$TIME2xx.
+# X axis represents the time, at each 'minuteIntervals' interval, starting from first non-zero interval (and so ignoring first datapoint at 0).
+#   The end is provided as input in the 'cutoff' variable.
+#   For example, minuteIntervals=3 and cutoff=10, would have X data points for 3,6,9,10.
+# Y axis represents the average for a 'tool', based on the data-points in timeSeries for TOOL=tool.
+#   The average here is the average of the averages over the distincts SUTS, where values are then scaled as percentage
+#   based on how many distinct endpoints each SUT has (eg, as done in http_covered2xx).
+#   Not all timeSeries values have full length to reach the 'cutoff'.
+#   In those cases, values should be padded based on last value in the series.
+#   To avoid having lot of empty space, Y is cut between min y and max y values in all data.
+# Lines: graph has one line per TOOL, with distinct colors/formats to clearly distinguish them.
+# Legend: showing what tool each line is for. positioned top-left of the image.
+time2xxGraph <- function(
+  dt, # the data frame, containing all experiment data
+  minuteIntervals, # how many minutes each X value is collected for
+  cutoff, # max X value.
+  graphFileName  # output file name, typically ending with ".pdf"
+){
+
+}
+
 
 splitEndpoint <- function(endpoint) {
   m <- regexpr(":", endpoint)

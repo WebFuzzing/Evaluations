@@ -38,7 +38,8 @@ LABEL_tools = "tools"
 LABEL_suts = "suts"
 LABEL_debug = "debug"
 LABEL_deepseek = "deepseek"
-LABELS = [LABEL_tools,LABEL_suts,LABEL_debug,LABEL_deepseek]
+LABEL_ollama = "ollama"
+LABELS = [LABEL_tools,LABEL_suts,LABEL_debug,LABEL_deepseek,LABEL_ollama]
 
 N_PARAMS = 5
 
@@ -120,6 +121,10 @@ if len(sys.argv) > N_PARAMS:
 
     if LABEL_suts in kv:
         SUT_FILTER = kv[LABEL_suts]
+
+    if LABEL_ollama in kv:
+        OLLAMA = True
+        OLLAMA_MODEL = kv[LABEL_ollama]
 
     for key in kv:
         if key not in LABELS:

@@ -161,6 +161,10 @@ if not OLLAMA and not os.environ.get("LLM_API_KEY"):
 # Ollama as seen from this machine (the tools in Docker reach it via LOCALHOST instead)
 OLLAMA_URL = "http://localhost:11434"
 
+# For how long Ollama keeps the model loaded while idle (its default is only 5 minutes).
+# The countdown restarts each time the model is used. Use -1 to never unload it.
+OLLAMA_KEEP_ALIVE = "24h"
+
 def ensure_ollama_model(model):
     """Make sure Ollama is running and has the model, downloading it if missing."""
     # Ollama gives the tag "latest" to a model named without one
@@ -208,8 +212,43 @@ def ensure_ollama_model(model):
 
     print(f"Ollama model downloaded: {wanted}")
 
+
+def load_ollama_model(model):
+    """Load the model now, keep it loaded, and make sure it is fully on the GPU."""
+    wanted = model if ":" in model else model + ":latest"
+
+    print(f"Loading Ollama model {wanted} (this can take a few minutes)...", flush=True)
+    # a request without a prompt only loads the model
+    request = urllib.request.Request(
+        OLLAMA_URL + "/api/generate",
+        data=json.dumps({"model": wanted, "keep_alive": OLLAMA_KEEP_ALIVE, "stream": False}).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=600) as response:
+            json.load(response)
+        with urllib.request.urlopen(OLLAMA_URL + "/api/ps", timeout=10) as response:
+            loaded = [m for m in json.load(response)["models"] if m["name"] == wanted]
+    except urllib.error.HTTPError as e:
+        raise SystemExit(f"Ollama failed to load {wanted}: {e.read().decode(errors='replace')}")
+    except (urllib.error.URLError, OSError) as e:
+        raise SystemExit(f"Failed to load Ollama model {wanted}: {e}")
+
+    if not loaded:
+        raise SystemExit(f"Ollama model {wanted} is not loaded, even though Ollama reported no error")
+
+    size = loaded[0]["size"]
+    size_gpu = loaded[0].get("size_vram", 0)
+    if size_gpu < size:
+        raise SystemExit(f"Ollama model {wanted} is only {int(100 * size_gpu / size)}% on the GPU."
+                         " Check the GPU driver, and whether there is enough free GPU memory")
+
+    print(f"Ollama model loaded on GPU: {wanted} (kept for {OLLAMA_KEEP_ALIVE} after last use)")
+
+
 if OLLAMA:
     ensure_ollama_model(OLLAMA_MODEL)
+    load_ollama_model(OLLAMA_MODEL)
 
 # WFD is going to be automatically installed via Docker
 WFD_DIR = BASE_DIR + "/wfd"
@@ -525,7 +564,7 @@ def getScriptFooter(port,tool_label,sut, exec_dir, jacoco_dir):
     execFilePath = exec_docker + "/" + filename + ".exec"
 
     s += "docker run --rm -v \"" + exec_dir+"\":"+ exec_docker +"  \\\n"
-    s =  "  --add-host="+LOCALHOST+":host-gateway \\\n"
+    s += "  --add-host="+LOCALHOST+":host-gateway \\\n"
     s += "  webfuzzing/wfd-jacoco:" + WFD_VERSION + " \\\n"
     s += "    dump  --address " + LOCALHOST + " --port "+str(port+1)+" \\\n"
     s += "    --destfile " + execFilePath + " \\\n"

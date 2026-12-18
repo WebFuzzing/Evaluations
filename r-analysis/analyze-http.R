@@ -182,7 +182,7 @@ time2xxGraph <- function(
   span <- max(yMax - yMin, 1)
   yMax <- yMax + span * 0.07 * (n + 1)
 
-  pdf(graphFileName)
+  pdf(paste0(GENERATED_FILES, "/",graphFileName))
   tryCatch({
     plot(NULL,
          xlim = range(xs), ylim = c(yMin, yMax),

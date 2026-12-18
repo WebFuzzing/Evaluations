@@ -132,8 +132,42 @@ time2xxGraph <- function(
   cutoff, # max X value.
   graphFileName  # output file name, typically ending with ".pdf"
 ){
+  timeGraph(dt, "TIME2xx",
+            # as in http_covered2xx: percentage of the endpoints of the SUT
+            function(values, endpoints) values / endpoints * 100,
+            "Average 2xx endpoint coverage (%)",
+            minuteIntervals, cutoff, graphFileName)
+}
+
+#################################################################################
+# Same as time2xxGraph, but for the timeSeries dt$TIME500.
+# Y values are not scaled: they are the number of endpoints with a 500 fault (as done in http_covered500).
+time500Graph <- function(
+  dt, # the data frame, containing all experiment data
+  minuteIntervals, # how many minutes each X value is collected for
+  cutoff, # max X value.
+  graphFileName  # output file name, typically ending with ".pdf"
+){
+  timeGraph(dt, "TIME500",
+            # as in http_covered500: raw number of endpoints
+            function(values, endpoints) values,
+            "Average number of endpoints with 500 faults",
+            minuteIntervals, cutoff, graphFileName)
+}
+
+#################################################################################
+# Shared implementation of time2xxGraph and time500Graph (see their documentation).
+# 'column' is the name of the timeSeries column in dt.
+# 'scale' is a function(values, endpoints) transforming the values of a SUT, where 'endpoints'
+#   is the number of distinct endpoints of that SUT.
+# 'yLabel' is the label of the Y axis.
+# Returns (invisibly) the plotted matrix: one row per tool, one column per X value.
+timeGraph <- function(dt, column, scale, yLabel, minuteIntervals, cutoff, graphFileName){
   if (minuteIntervals <= 0 || cutoff < minuteIntervals) {
     stop("Invalid minuteIntervals=", minuteIntervals, " and cutoff=", cutoff)
+  }
+  if (!(column %in% names(dt))) {
+    stop("Missing column ", column)
   }
 
   # minutes to plot, eg 3,6,9,10 for minuteIntervals=3 and cutoff=10
@@ -161,9 +195,9 @@ time2xxGraph <- function(
         return(rep(0, length(xs)))
       }
       total <- unique(dt$ENDPOINTS[mask])[1]
-      runs <- vapply(as.character(dt$TIME2xx[mask]), valuesAt, numeric(length(xs)))
-      # average over the repetitions on this SUT, as a percentage of its endpoints
-      rowMeans(matrix(runs, nrow = length(xs))) / total * 100
+      runs <- vapply(as.character(dt[[column]][mask]), valuesAt, numeric(length(xs)))
+      # average over the repetitions on this SUT, then scaled
+      scale(rowMeans(matrix(runs, nrow = length(xs))), total)
     })
     # average of the averages over all the SUTs
     rowMeans(matrix(unlist(perSut), nrow = length(xs)))
@@ -182,11 +216,11 @@ time2xxGraph <- function(
   span <- max(yMax - yMin, 1)
   yMax <- yMax + span * 0.07 * (n + 1)
 
-  pdf(graphFileName)
+  pdf(paste0(GENERATED_FILES, "/",graphFileName))
   tryCatch({
     plot(NULL,
          xlim = range(xs), ylim = c(yMin, yMax),
-         xlab = "Time (minutes)", ylab = "Average 2xx endpoint coverage (%)",
+         xlab = "Time (minutes)", ylab = yLabel,
          xaxt = "n")
     axis(1, at = xs)
     for (i in seq_len(n)) {

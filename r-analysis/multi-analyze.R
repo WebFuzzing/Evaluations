@@ -5,11 +5,11 @@ setup <- function(source,target){
   source("analyze-http.R")
   init(source,target)
 
-  source("analyze-jacoco.R")
-  init(source,target)
-
-  source("analyze-wfc.R")
-  init(source,target)
+  # source("analyze-jacoco.R")
+  # init(source,target)
+  #
+  # source("analyze-wfc.R")
+  # init(source,target)
 }
 
 verifyCSV <- function(path, expectedSuts){
@@ -34,7 +34,7 @@ verifyCSV <- function(path, expectedSuts){
 #########################################
 
 TOP3 <- "top3"
-
+TOP3_DATA_HTTP <- paste0("../results/",TOP3,"/data_http_bb.csv")
 
 initTop3 <- function(){
   target <- appendPaths("../results", TOP3)
@@ -42,8 +42,29 @@ initTop3 <- function(){
   setup("~/WORK/EXPERIMENTS/2027-llm/top3_0_4_1h", target)
 }
 
+runTop3 <- function(){
+
+  source("analyze-http.R")
+
+  dt <- read.csv(TOP3_DATA_HTTP, header = T)
+
+  suts <- sort(unique(dt$SUT))
+
+  tableManyConfigs(dt,http_covered2xx, "comparisonAll2xx", "tex", suts)
+  tableManyConfigs(dt,http_covered500, "comparisonAll500", "tex",suts)
+  tableManyConfigs(dt,http_covered2xx, "comparisonAll2xx", "md", suts)
+  tableManyConfigs(dt,http_covered500, "comparisonAll500", "md",suts)
+
+  time2xxGraph(dt, 3, 60, "top3Time2xx.pdf")
+  time500Graph(dt, 3, 60, "top3Time500.pdf")
+}
 
 verifyAll <- function(){
-  verifyCSV(paste0("../results/",TOP3,"/data_http_bb.csv"), SUTS)
-  verifyCSV(paste0("../results/",TOP3,"/data_jacoco_bb.csv"), SUTS)
+  verifyCSV(TOP3_DATA_HTTP, SUTS)
+  # verifyCSV(paste0("../results/",TOP3,"/data_jacoco_bb.csv"), SUTS)
+}
+
+
+run <- function(){
+
 }

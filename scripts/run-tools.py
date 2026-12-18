@@ -525,6 +525,7 @@ def getScriptFooter(port,tool_label,sut, exec_dir, jacoco_dir):
     execFilePath = exec_docker + "/" + filename + ".exec"
 
     s += "docker run --rm -v \"" + exec_dir+"\":"+ exec_docker +"  \\\n"
+    s =  "  --add-host="+LOCALHOST+":host-gateway \\\n"
     s += "  webfuzzing/wfd-jacoco:" + WFD_VERSION + " \\\n"
     s += "    dump  --address " + LOCALHOST + " --port "+str(port+1)+" \\\n"
     s += "    --destfile " + execFilePath + " \\\n"

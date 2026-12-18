@@ -535,7 +535,7 @@ def getScriptFooter(port,tool_label,sut, exec_dir, jacoco_dir):
     s += "\n"
 
     # once fuzzer is completed, shut down Docker Compose
-    s += "docker-compose -f $SUT down --remove-orphans"
+    s += "docker-compose --project-name " + dockerId(port) + " -f $SUT down -v --remove-orphans"
     s += "  " + getRedirectLog(getLogFile("shutdown",tool_label,sut.name,port)) +"\n"
     s += "\n\n"
 
@@ -548,7 +548,7 @@ def getScriptFooter(port,tool_label,sut, exec_dir, jacoco_dir):
 
     s += "sleep 30\n\n"
 
-    s += "docker-compose --project-name " +  id + " -f $SUT rm -f"
+    s += "docker-compose --project-name " +  id + " -f $SUT rm -f -v"
     s += "  " + getRedirectLog(getLogFile("shutdown",tool_label,sut.name,port)) +"\n"
     s += "\n"
 

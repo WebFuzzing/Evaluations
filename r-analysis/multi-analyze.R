@@ -55,7 +55,8 @@ runTop3 <- function(){
   tableManyConfigs(dt,http_covered2xx, "comparisonAll2xx", "md", suts)
   tableManyConfigs(dt,http_covered500, "comparisonAll500", "md",suts)
 
-  time2xxGraph(dt, 3, 60, "top3Time.pdf")
+  time2xxGraph(dt, 3, 60, "top3Time2xx.pdf")
+  time500Graph(dt, 3, 60, "top3Time500.pdf")
 }
 
 verifyAll <- function(){

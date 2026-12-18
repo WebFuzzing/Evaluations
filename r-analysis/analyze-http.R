@@ -57,8 +57,8 @@ init <- function(rawDataPath = RESULT_DIR_IN, dataOutPath = RESULT_DIR_OUT) {
 
       # for each endpoint, the elapsed seconds of its first matching call (Inf if never matched)
       elapsed <- elapsedSeconds(dt)
-      first2xx <- purrr::map_dbl(ep, ~ firstMatchTime(.x, dt, elapsed, 200, 299))
-      first500 <- purrr::map_dbl(ep, ~ firstMatchTime(.x, dt, elapsed, 500, 500))
+      first2xx <- firstMatchTimes(ep, dt, elapsed, 200, 299)
+      first500 <- firstMatchTimes(ep, dt, elapsed, 500, 500)
 
       ok2xx   <- is.finite(first2xx)
       fail500 <- is.finite(first500)
@@ -246,23 +246,47 @@ elapsedSeconds <- function(dt){
     return(ts - min(ts))
 }
 
-## elapsed seconds of the earliest call matching the endpoint with a status in [codeMin,codeMax].
-## Inf if there is no such call
-firstMatchTime <- function(endpoint, dt, elapsed, codeMin, codeMax){
+## For each endpoint, the elapsed seconds of the earliest call matching it with a status in [codeMin,codeMax].
+## Inf if there is no such call.
+## For speed on large logs, rows with a status in [codeMin,codeMax] are first reduced to the earliest call of each distinct
+## (method,path): the earliest matching call of an endpoint is the earliest among the distinct paths
+## its regex matches. So each regex is run only on the distinct paths with the endpoint's method,
+## instead of on every row of the log.
+firstMatchTimes <- function(endpoints, dt, elapsed, codeMin, codeMax){
 
-    verbPath <- splitEndpoint(endpoint)
-    regex <- pathToRegex(verbPath[[2]])
+    result <- rep(Inf, length(endpoints))
 
-    mask <- dt$method == verbPath[[1]] &
-            dt$status_code >= codeMin &
-            dt$status_code <= codeMax
-    mask[is.na(mask)] <- FALSE
-    matched <- mask & grepl(regex, dt$path)
-
-    if (!any(matched)) {
-        return(Inf)
+    inRange <- dt$status_code >= codeMin & dt$status_code <= codeMax
+    inRange[is.na(inRange)] <- FALSE
+    if (!any(inRange)) {
+        return(result)
     }
-    return(min(elapsed[matched]))
+
+    methods <- as.character(dt$method[inRange])
+    paths <- as.character(dt$path[inRange])
+    times <- elapsed[inRange]
+
+    # earliest call of each distinct (method,path): sort by time, keep the first occurrence of each pair
+    o <- order(times)
+    keep <- o[!duplicated(data.frame(methods[o], paths[o]))]
+    methods <- methods[keep]
+    paths <- paths[keep]
+    times <- times[keep]
+
+    for (i in seq_along(endpoints)) {
+        verbPath <- splitEndpoint(endpoints[[i]])
+        regex <- pathToRegex(verbPath[[2]])
+
+        candidates <- which(methods == verbPath[[1]])
+        if (length(candidates) == 0) {
+            next
+        }
+        matched <- candidates[grepl(regex, paths[candidates])]
+        if (length(matched) > 0) {
+            result[i] <- min(times[matched])
+        }
+    }
+    return(result)
 }
 
 ## Given the first-match times of each endpoint, build a "|" separated list where

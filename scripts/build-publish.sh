@@ -14,7 +14,7 @@ TOOL_NAME_PREFIX="wfe"
 
 BASE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
-tools=("aratrl" "cats" "evomaster" "restler" "schemathesis" "wuppiefuzz")
+tools=("aratrl" "autoresttest" "cats" "deeprest" "evomaster" "restest" "restler" "schemathesis" "strix" "wuppiefuzz")
 
 for tool in "${tools[@]}"; do
     docker buildx build --platform linux/amd64,linux/arm64 -t "webfuzzing/$TOOL_NAME_PREFIX-$tool:$WFE_VERSION"   --push  $BASE/../tools/$tool

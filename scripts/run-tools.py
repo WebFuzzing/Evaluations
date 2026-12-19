@@ -270,7 +270,10 @@ TIMEOUT_MINUTES = math.ceil(MAX_TIME_MINUTES * 1.2)
 TIMEOUT_BIN = shutil.which("timeout") or shutil.which("gtimeout")
 if TIMEOUT_BIN is None:
     raise Exception("Neither 'timeout' nor 'gtimeout' command found. On macOS, please run: 'brew install coreutils'")
-TIMEOUT_COMMAND = f"\"{TIMEOUT_BIN}\" {TIMEOUT_MINUTES}m "
+# At the timeout, a SIGTERM is sent. But a tool could ignore it, or take too long to shut down.
+# So, if still running after these extra seconds, a SIGKILL (which cannot be ignored) is sent.
+KILL_AFTER_SECONDS = 30
+TIMEOUT_COMMAND = f"\"{TIMEOUT_BIN}\" -k {KILL_AFTER_SECONDS}s {TIMEOUT_MINUTES}m "
 
 if not os.path.isdir(BASE_DIR):
     print("creating folder: " + BASE_DIR)
@@ -713,15 +716,21 @@ def getTestDir(tool_label,sut_name,port):
     return pathlib.PurePath(TESTS_DIR + "/"+ tool_label  + "/" + sut_name + "/" + str(port)).as_posix()
 
 
-def getReportTimeout(logs, piped):
-    if piped:
-        # first command in the pipe
-        status = "${PIPESTATUS[0]}"
-    else:
-        # last command
-        status = "$?"
+# Name of the Bash variable, in the generated scripts, storing when the tool was started
+TOOL_START_VAR = "TOOL_START"
 
-    command =  "if [[ " + status + " -eq 124 ]]; then \n"
+# Must come right after the command of the tool, as it reads its exit status.
+# TOOL_START_VAR must have been set before starting the tool.
+def getStopToolAndReportTimeout(logs, container):
+    command  = "TOOL_STATUS=${PIPESTATUS[0]}\n"
+    command += "TOOL_ELAPSED=$((SECONDS - " + TOOL_START_VAR + "))\n"
+    # The SIGKILL of 'timeout' only stops the 'docker run' client, and not the container itself.
+    # If the container is already gone, this does nothing.
+    command += "docker rm -f " + container + " > /dev/null 2>&1\n\n"
+
+    # 124: stopped with SIGTERM.
+    # 137: SIGKILL, either from 'timeout' or, if before the timeout, for other reasons (eg, out of memory)
+    command += "if [[ $TOOL_STATUS -eq 124 || ( $TOOL_STATUS -eq 137 && $TOOL_ELAPSED -ge " + str(TIMEOUT_MINUTES * 60) + " ) ]]; then \n"
     command += "  echo \"###################################################################\" >> " + logs + " \n"
     command += "  echo \"### ERROR TIMEOUT: execution of tool was stopped due to timeout ###\" >> " + logs + " \n"
     command += "  echo \"###################################################################\" >> " + logs + " \n"
@@ -766,15 +775,16 @@ def createScriptForTool(tool, sut, port, seed):
         replace_externalEndpointURL(target, "http://" + LOCALHOST + ":" + str(port+2) )
 
     ## start tool command
-    command = ""
+    container = "tool-" + dockerId(port)
+    command = TOOL_START_VAR + "=$SECONDS\n"
     command += TIMEOUT_COMMAND + " \\\n"
     # --init is needed for the timeout to work: without it the tool runs as PID 1, and so SIGTERM is ignored if not explicitly handled
-    command += "docker run --rm --init --memory=4096m --cpus=2 \\\n"
+    command += "docker run --rm --init --name " + container + " --memory=4096m --cpus=2 \\\n"
     command += getDockerToolSetup(testdir,DOCKER_OUTPUT_FOLDER,MAX_TIME_SECONDS,LOCALHOST,port,sut,tool.extra_config)
     command += " webfuzzing/"+TOOL_NAME_PREFIX+"-"+tool.name+":"+WFE_VERSION + " \\\n"
     command += getRedirectLog(logs)
-    command += "\n\n"
-    command += getReportTimeout(logs, True) + "\n\n"
+    command += "\n"
+    command += getStopToolAndReportTimeout(logs, container) + "\n\n"
 
     code = (getScriptHead(port, tool.label, sut, EXEC_ONLINE_DIR)
             + command

@@ -768,6 +768,11 @@ def createScriptForTool(tool, sut, port, seed):
     logs = getLogFile("tool",tool.label,sut.name,port)
     testdir = getTestDir(tool.label,sut.name,port)
 
+    # If missing, Docker would create this folder as root, and then tools not running as root could not write in it.
+    # Tools might also run with a user different from the current one, so anyone must be able to write (777).
+    os.makedirs(testdir)
+    os.chmod(testdir, 0o777)
+
     if sut.auth:
         original = WFD_DIR + "/auth/"+ sut.name + "-auth.yaml"
         target   = MODIFIED_AUTH + "/" + sut.name + "-auth" + str(port) +".yaml"

@@ -768,7 +768,8 @@ def createScriptForTool(tool, sut, port, seed):
     ## start tool command
     command = ""
     command += TIMEOUT_COMMAND + " \\\n"
-    command += "docker run --rm --memory=4096m --cpus=2 \\\n"
+    # --init is needed for the timeout to work: without it the tool runs as PID 1, and so SIGTERM is ignored if not explicitly handled
+    command += "docker run --rm --init --memory=4096m --cpus=2 \\\n"
     command += getDockerToolSetup(testdir,DOCKER_OUTPUT_FOLDER,MAX_TIME_SECONDS,LOCALHOST,port,sut,tool.extra_config)
     command += " webfuzzing/"+TOOL_NAME_PREFIX+"-"+tool.name+":"+WFE_VERSION + " \\\n"
     command += getRedirectLog(logs)

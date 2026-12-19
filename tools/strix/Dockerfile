@@ -11,13 +11,7 @@
 #  - the image is built from Strix's own sandbox image, so all the tools are already here
 #  - Strix is installed on top, and told to run the agents' commands locally, in this same container
 # This is not a setup supported by Strix: it relies on some of its internals (see /strix-wfe.py)
-#
-# Environment variables, besides the usual SCHEMA_FILE_PATH, HOST, PORT, OUTPUT_FOLDER, EXTRA_CONFIGS:
-#    LLM_NAME      model name, as the provider calls it, e.g. qwen4:35b-a3b or deepseek-flash
-#    LLM_API_BASE  OpenAI-compatible base URL of the provider, e.g. http://host.docker.internal:11434/v1 (Ollama)
-#                  or https://api.deepseek.com
-#    LLM_API_KEY   API key of the provider (for a local model like Ollama, any dummy value)
-# Same convention as for AutoRestTest.
+
 
 # Dec 2026: the sandbox image used by strix-agent 1.8.0 (its STRIX_IMAGE default)
 FROM ghcr.io/usestrix/strix-sandbox:1.4.2

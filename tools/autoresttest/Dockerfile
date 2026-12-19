@@ -23,12 +23,8 @@ COPY <<'SCRIPT' /app/run.sh
 #!/bin/sh
 set -e
 
-# LLM settings, same convention as for Strix:
-#    LLM_NAME      model name, as the provider calls it, e.g. qwen4:35b-a3b or deepseek-flash
-#    LLM_API_BASE  OpenAI-compatible base URL of the provider, e.g. http://host.docker.internal:11434/v1 (Ollama)
-#                  or https://api.deepseek.com
-#    LLM_API_KEY   API key of the provider. AutoRestTest reads it from API_KEY, and requires it unless the
-#                  LLM is on localhost: so, for a local model like Ollama reached from here, any dummy value
+# API key of the provider. AutoRestTest reads it from API_KEY, and requires it unless the
+# LLM is on localhost: so, for a local model like Ollama reached from here, any dummy value
 export API_KEY="${LLM_API_KEY}"
 
 # Besides the custom options, the loader requires the following settings to be present

@@ -262,9 +262,79 @@ graphSizeStability <- function(
   resultsLambda, # a lambda(dt,mask) returning an array/list of result values.
                  # could be a column of dt, eg, dt$someResults[mask], or a transformation
                  # involving more than 1 column, eg, cov/tot.
-  graphFileName  # output file name, typically ending with ".pdf"
+  graphFileName,  # output file name, typically ending with ".pdf"
+  repetitions = 1000, # T, how many random subsets are sampled for each x
+  seed = 42 # for reproducibility of the random subsets. if NULL, the RNG is not seeded
 ){
+  verifyDataFrame(dt)
 
+  tools <- sort(unique(dt$TOOL))
+  suts <- sort(unique(dt$SUT))
+  nSuts <- length(suts)
+  nBest <- min(5, length(tools))
+
+  if (nSuts < 1 || length(tools) < 1) {
+    stop("No data")
+  }
+
+  # average result of each tool on each SUT, as done in tableManyConfigs.
+  # computed only once, as subsets of SUTs just select rows of this matrix
+  avgs <- matrix(nrow = nSuts, ncol = length(tools))
+  for (j in seq_len(nSuts)) {
+    for (i in seq_along(tools)) {
+      avgs[j, i] <- mean(resultsLambda(dt, dt$SUT == suts[[j]] & dt$TOOL == tools[[i]]))
+    }
+  }
+
+  # indices of tools, sorted by highest average over the selected SUTs (ties broken by tool name order)
+  ranking <- function(rows) {
+    order(-colMeans(avgs[rows, , drop = FALSE]))
+  }
+
+  best <- ranking(seq_len(nSuts))[1:nBest]
+
+  if (!is.null(seed)) {
+    set.seed(seed)
+  }
+
+  # K matrix: one row per best tool, one column per x in 1:N
+  ks <- matrix(nrow = nBest, ncol = nSuts)
+  ks[, nSuts] <- repetitions
+  for (x in seq_len(nSuts - 1)) {
+    counts <- rep(0, nBest)
+    for (r in seq_len(repetitions)) {
+      top <- ranking(sample(nSuts, x))[1:nBest]
+      counts <- counts + (top == best)
+    }
+    ks[, x] <- counts
+  }
+
+  labels <- paste0(seq_len(nBest), ": ", tools[best])
+  colors <- c("#1b9e77", "#d95f02", "#7570b3", "#e7298a", "#66a61e")[seq_len(nBest)]
+  ltys <- seq_len(nBest)
+  pchs <- c(15:18, 0)[seq_len(nBest)]
+
+  xs <- seq_len(nSuts)
+
+  pdf(paste0(GENERATED_FILES, "/", graphFileName))
+  tryCatch({
+    plot(NULL,
+         # headroom on top for the legend, to avoid it covering lines (as in timeGraph)
+         xlim = range(xs), ylim = c(0, repetitions * (1 + 0.07 * (nBest + 1))),
+         xlab = "Number of SUTs", ylab = paste0("Times rank is preserved (out of ", repetitions, ")"),
+         yaxt = "n")
+    axis(2, at = pretty(c(0, repetitions)))
+    for (i in seq_len(nBest)) {
+      lines(xs, ks[i, ], col = colors[i], lty = ltys[i], lwd = 2)
+      points(xs, ks[i, ], col = colors[i], pch = pchs[i])
+    }
+    legend("topleft", legend = labels, col = colors, lty = ltys, pch = pchs, lwd = 2, bty = "n")
+  }, finally = {
+    dev.off()
+  })
+
+  rownames(ks) <- labels
+  invisible(ks)
 }
 
 splitEndpoint <- function(endpoint) {

@@ -266,75 +266,12 @@ graphSizeStability <- function(
   repetitions = 1000, # T, how many random subsets are sampled for each x
   seed = 42 # for reproducibility of the random subsets. if NULL, the RNG is not seeded
 ){
-  verifyDataFrame(dt)
-
-  tools <- sort(unique(dt$TOOL))
-  suts <- sort(unique(dt$SUT))
-  nSuts <- length(suts)
-  nBest <- min(5, length(tools))
-
-  if (nSuts < 1 || length(tools) < 1) {
-    stop("No data")
-  }
-
-  # average result of each tool on each SUT, as done in tableManyConfigs.
-  # computed only once, as subsets of SUTs just select rows of this matrix
-  avgs <- matrix(nrow = nSuts, ncol = length(tools))
-  for (j in seq_len(nSuts)) {
-    for (i in seq_along(tools)) {
-      avgs[j, i] <- mean(resultsLambda(dt, dt$SUT == suts[[j]] & dt$TOOL == tools[[i]]))
-    }
-  }
-
-  # indices of tools, sorted by highest average over the selected SUTs (ties broken by tool name order)
-  ranking <- function(rows) {
-    order(-colMeans(avgs[rows, , drop = FALSE]))
-  }
-
-  best <- ranking(seq_len(nSuts))[1:nBest]
-
-  if (!is.null(seed)) {
-    set.seed(seed)
-  }
-
-  # K matrix: one row per best tool, one column per x in 1:N
-  ks <- matrix(nrow = nBest, ncol = nSuts)
-  ks[, nSuts] <- repetitions
-  for (x in seq_len(nSuts - 1)) {
-    counts <- rep(0, nBest)
-    for (r in seq_len(repetitions)) {
-      top <- ranking(sample(nSuts, x))[1:nBest]
-      counts <- counts + (top == best)
-    }
-    ks[, x] <- counts
-  }
-
-  labels <- paste0(seq_len(nBest), ": ", tools[best])
-  colors <- c("#1b9e77", "#d95f02", "#7570b3", "#e7298a", "#66a61e")[seq_len(nBest)]
-  ltys <- seq_len(nBest)
-  pchs <- c(15:18, 0)[seq_len(nBest)]
-
-  xs <- seq_len(nSuts)
-
-  pdf(paste0(GENERATED_FILES, "/", graphFileName))
-  tryCatch({
-    plot(NULL,
-         # headroom on top for the legend, to avoid it covering lines (as in timeGraph)
-         xlim = range(xs), ylim = c(0, repetitions * (1 + 0.07 * (nBest + 1))),
-         xlab = "Number of SUTs", ylab = paste0("Times rank is preserved (out of ", repetitions, ")"),
-         yaxt = "n")
-    axis(2, at = pretty(c(0, repetitions)))
-    for (i in seq_len(nBest)) {
-      lines(xs, ks[i, ], col = colors[i], lty = ltys[i], lwd = 2)
-      points(xs, ks[i, ], col = colors[i], pch = pchs[i])
-    }
-    legend("topleft", legend = labels, col = colors, lty = ltys, pch = pchs, lwd = 2, bty = "n")
-  }, finally = {
-    dev.off()
-  })
-
-  rownames(ks) <- labels
-  invisible(ks)
+  rankStability(dt, resultsLambda, graphFileName, repetitions, seed,
+                "Times rank is preserved",
+                # labels: rank and name of each best tool
+                function(best, tools) paste0(seq_along(best), ": ", tools[best]),
+                # k-th best tool still at the k-th position in the subset
+                function(top, best) top == best)
 }
 
 #################################################################################
@@ -360,7 +297,96 @@ graphTop5Stability <- function(
   repetitions = 1000, # T, how many random subsets are sampled for each x
   seed = 42 # for reproducibility of the random subsets. if NULL, the RNG is not seeded
 ){
+  rankStability(dt, resultsLambda, graphFileName, repetitions, seed,
+                "Times top tools are preserved",
+                function(best, tools) paste0("Top ", seq_along(best)),
+                # for each z, the z best tools are all among the z best in the subset, in any order
+                function(top, best) vapply(seq_along(best), function(z) base::all(best[1:z] %in% top[1:z]), logical(1)))
+}
 
+#################################################################################
+# Shared implementation of graphSizeStability and graphTop5Stability (see their documentation).
+# The B1..B5 best tools are computed on all SUTs. Then, for each subset size x in 1:(N-1), 'repetitions' random
+# subsets of SUTs of size x are sampled, and the tools are ranked on each of them.
+# 'yLabel' is the label of the Y axis (the number of repetitions is appended to it).
+# 'labelsFn' is a function(best, tools) returning the legend labels of the lines, one per best tool,
+#   where 'best' are the indices in 'tools' of B1..B5.
+# 'matchFn' is a function(top, best) returning one logical per line, telling if that line counts the subset,
+#   where 'top' are the indices of the 5 best tools on the subset, and 'best' are the indices of B1..B5.
+#   At x=N, by construction, every line must count.
+# Returns (invisibly) the plotted K matrix: one row per line, one column per x in 1:N.
+rankStability <- function(dt, resultsLambda, graphFileName, repetitions, seed, yLabel, labelsFn, matchFn){
+  verifyDataFrame(dt)
+
+  tools <- sort(unique(dt$TOOL))
+  suts <- sort(unique(dt$SUT))
+  nSuts <- length(suts)
+  nBest <- min(5, length(tools))
+
+  if (nSuts < 1 || length(tools) < 1) {
+    stop("No data")
+  }
+  if (repetitions < 1) {
+    stop("Invalid repetitions=", repetitions)
+  }
+
+  # average result of each tool on each SUT, as done in tableManyConfigs.
+  # computed only once, as subsets of SUTs just select rows of this matrix
+  avgs <- matrix(nrow = nSuts, ncol = length(tools))
+  for (j in seq_len(nSuts)) {
+    for (i in seq_along(tools)) {
+      avgs[j, i] <- mean(resultsLambda(dt, dt$SUT == suts[[j]] & dt$TOOL == tools[[i]]))
+    }
+  }
+
+  # indices of the best tools, sorted by highest average over the selected SUTs (ties broken by tool name order)
+  ranking <- function(rows) {
+    order(-colMeans(avgs[rows, , drop = FALSE]))[1:nBest]
+  }
+
+  best <- ranking(seq_len(nSuts))
+
+  if (!is.null(seed)) {
+    set.seed(seed)
+  }
+
+  # K matrix: one row per line, one column per x in 1:N
+  ks <- matrix(nrow = nBest, ncol = nSuts)
+  ks[, nSuts] <- repetitions * matchFn(best, best)
+  for (x in seq_len(nSuts - 1)) {
+    counts <- rep(0, nBest)
+    for (r in seq_len(repetitions)) {
+      counts <- counts + matchFn(ranking(sample(nSuts, x)), best)
+    }
+    ks[, x] <- counts
+  }
+
+  labels <- labelsFn(best, tools)
+  colors <- c("#1b9e77", "#d95f02", "#7570b3", "#e7298a", "#66a61e")[seq_len(nBest)]
+  ltys <- seq_len(nBest)
+  pchs <- c(15:18, 0)[seq_len(nBest)]
+
+  xs <- seq_len(nSuts)
+
+  pdf(paste0(GENERATED_FILES, "/", graphFileName))
+  tryCatch({
+    plot(NULL,
+         # headroom on top for the legend, to avoid it covering lines (as in timeGraph)
+         xlim = range(xs), ylim = c(0, repetitions * (1 + 0.07 * (nBest + 1))),
+         xlab = "Number of SUTs", ylab = paste0(yLabel, " (out of ", repetitions, ")"),
+         yaxt = "n")
+    axis(2, at = pretty(c(0, repetitions)))
+    for (i in seq_len(nBest)) {
+      lines(xs, ks[i, ], col = colors[i], lty = ltys[i], lwd = 2)
+      points(xs, ks[i, ], col = colors[i], pch = pchs[i])
+    }
+    legend("topleft", legend = labels, col = colors, lty = ltys, pch = pchs, lwd = 2, bty = "n")
+  }, finally = {
+    dev.off()
+  })
+
+  rownames(ks) <- labels
+  invisible(ks)
 }
 
 splitEndpoint <- function(endpoint) {

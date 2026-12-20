@@ -337,6 +337,32 @@ graphSizeStability <- function(
   invisible(ks)
 }
 
+#################################################################################
+# Create a graph, in PDF format, for rank stability of results, stored in GENERATED_FILES.
+# The generated graph is similar to graphSizeStability.
+# The goal is to visualize of often the top-Z tools are still among the top Z when using a subset of SUTs, regardless
+# of their relative order in such subset.
+# The X axis has the same semantics: ie representing subsets of SUTs of size x.
+# However, for Y axis, there are 5 lines:
+# 1) the number of times K (out of repetitions) in which the best tool B1 is evaluated as best on the subset.
+# 2) the number of times K (out of repetitions) in which the two best TOOL B1 and B2 are both among the 2 best on the subset,
+#    ignoring their ordering. For example, if on subset B2 is better than B1, it still count for K.
+# 3) same as (1) and (2), but checking that three best B1-B2-B3 are all in the top 3 on the subsets, regardless of their relative order
+# 4) same as others, but counting top 4 tools
+# 5) same as others, but counting top 5 tools.
+# The legend should show for each line what they represents, with names like "Top 1" to "Top 5".
+graphTop5Stability <- function(
+  dt, # the data frame, containing all experiment data
+  resultsLambda, # a lambda(dt,mask) returning an array/list of result values.
+  # could be a column of dt, eg, dt$someResults[mask], or a transformation
+  # involving more than 1 column, eg, cov/tot.
+  graphFileName,  # output file name, typically ending with ".pdf"
+  repetitions = 1000, # T, how many random subsets are sampled for each x
+  seed = 42 # for reproducibility of the random subsets. if NULL, the RNG is not seeded
+){
+
+}
+
 splitEndpoint <- function(endpoint) {
   m <- regexpr(":", endpoint)
   if (m == -1){

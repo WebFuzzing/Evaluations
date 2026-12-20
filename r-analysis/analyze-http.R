@@ -254,7 +254,7 @@ timeGraph <- function(dt, column, scale, yLabel, minuteIntervals, cutoff, graphF
 #      Although one would expect a monotonic increase of Ks at increase of X, due to the random samples (ie size N) this
 #      cannot be guaranteed.
 # Lines: there are 5 distinct lines, representing the values Ks varying wiht X.
-# Legend: shows what TOOL (and rank in 1 to 5) is which line for, positioned on top-left.
+# Legend: shows what TOOL (and rank in 1 to 5) is which line for, positioned on bottom-right.
 #         eg, the second best tool named "foo" would be labeled "2: foo".
 #         Those labels are sorted by rank.
 graphSizeStability <- function(
@@ -371,8 +371,7 @@ rankStability <- function(dt, resultsLambda, graphFileName, repetitions, seed, y
   pdf(paste0(GENERATED_FILES, "/", graphFileName))
   tryCatch({
     plot(NULL,
-         # headroom on top for the legend, to avoid it covering lines (as in timeGraph)
-         xlim = range(xs), ylim = c(0, repetitions * (1 + 0.07 * (nBest + 1))),
+         xlim = range(xs), ylim = c(0, repetitions),
          xlab = "Number of SUTs", ylab = paste0(yLabel, " (out of ", repetitions, ")"),
          yaxt = "n")
     axis(2, at = pretty(c(0, repetitions)))
@@ -380,7 +379,8 @@ rankStability <- function(dt, resultsLambda, graphFileName, repetitions, seed, y
       lines(xs, ks[i, ], col = colors[i], lty = ltys[i], lwd = 2)
       points(xs, ks[i, ], col = colors[i], pch = pchs[i])
     }
-    legend("topleft", legend = labels, col = colors, lty = ltys, pch = pchs, lwd = 2, bty = "n")
+    # bottom-right: as lines tend to increase with x, that area is usually empty
+    legend("bottomright", legend = labels, col = colors, lty = ltys, pch = pchs, lwd = 2, bty = "n")
   }, finally = {
     dev.off()
   })

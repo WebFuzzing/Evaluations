@@ -236,6 +236,37 @@ timeGraph <- function(dt, column, scale, yLabel, minuteIntervals, cutoff, graphF
 }
 
 
+#################################################################################
+# Create a graph, in PDF format, for rank stability of results, stored in GENERATED_FILES.
+# X axis represents the number of SUTS used to compute resultsLambda on, from 1 to N, where N is the number of
+#   distinct SUTs.
+#   For x=N, ie,  the rightmost element on X axis,  the resultsLambda is computed for all distinct TOOL, and averaged over all
+#      SUTs. This is practically the same type of data when computing tableManyConfigs with same resultsLambda.
+#      The 5 best TOOL with highest average are identified: B1, B2, B3, B4 and B5.
+#   For each other x in 1:(N-1), a random subset R of elements in SUTS is selected, with size |R|=x.
+#       The resultsLambad is recomputed,  but this time only using the subset R,  but still all TOOL.
+#       This process is repeated T=100 times.
+#       For each of the 100 repetitions, we compute resultsLambda, and check if tool B1 is still providing the best result,
+#       tool B2 provides the second best results, B3 the third best results, and so on to B5.
+#       For these 5 distinct tools, we check the number of times K1, K2, K3, K4, K5 out of 100 in which this happens for them.
+# Y axis contains the values K1 to K5, computed for each distinct value of x in 1:(N-1).
+#      Note that, by construction, at position N=|SUTS| we have K1=100, K2=100, K3=100, K4=100 K5=100.
+#      Although one would expect a monotonic increase of Ks at increase of X, due to the random samples (ie size N) this
+#      cannot be guaranteed.
+# Lines: there are 5 distinct lines, representing the values Ks varying wiht X.
+# Legend: shows what TOOL (and rank in 1 to 5) is which line for, positioned on top-left.
+#         eg, the second best tool named "foo" would be labeled "2: foo".
+#         Those labels are sorted by rank.
+graphSizeStability <- function(
+  dt, # the data frame, containing all experiment data
+  resultsLambda, # a lambda(dt,mask) returning an array/list of result values.
+                 # could be a column of dt, eg, dt$someResults[mask], or a transformation
+                 # involving more than 1 column, eg, cov/tot.
+  graphFileName  # output file name, typically ending with ".pdf"
+){
+
+}
+
 splitEndpoint <- function(endpoint) {
   m <- regexpr(":", endpoint)
   if (m == -1){

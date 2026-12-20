@@ -82,6 +82,8 @@ runAll10 <- function(){
   tableManyConfigs(dt,http_covered500, "all10Comparison500", "tex",suts)
   tableManyConfigs(dt,http_covered2xx, "all10Comparison2xx", "md", suts)
   tableManyConfigs(dt,http_covered500, "all10Comparison500", "md",suts)
+
+  graphSizeStability(dt,http_covered2xx, "all10RankStability.pdf")
 }
 
 

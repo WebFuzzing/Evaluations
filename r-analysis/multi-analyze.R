@@ -85,6 +85,7 @@ runAll10 <- function(){
 
   graphSizeStability(dt,http_covered2xx, "all10RankStability.pdf")
   graphTop5Stability(dt,http_covered2xx, "all10Top5Stability.pdf")
+  bumpGraphTime2xx(dt,1,10, "all10BumpGraph.pdf")
 }
 
 

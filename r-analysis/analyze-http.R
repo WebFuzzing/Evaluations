@@ -156,22 +156,22 @@ time500Graph <- function(
 }
 
 #################################################################################
-# Shared implementation of time2xxGraph and time500Graph (see their documentation).
-# 'column' is the name of the timeSeries column in dt.
-# 'scale' is a function(values, endpoints) transforming the values of a SUT, where 'endpoints'
-#   is the number of distinct endpoints of that SUT.
-# 'yLabel' is the label of the Y axis.
-# Returns (invisibly) the plotted matrix: one row per tool, one column per X value.
-timeGraph <- function(dt, column, scale, yLabel, minuteIntervals, cutoff, graphFileName){
+# Minutes on the X axis of the time graphs, eg 3,6,9,10 for minuteIntervals=3 and cutoff=10
+timeXs <- function(minuteIntervals, cutoff){
   if (minuteIntervals <= 0 || cutoff < minuteIntervals) {
     stop("Invalid minuteIntervals=", minuteIntervals, " and cutoff=", cutoff)
   }
+  unique(c(seq(minuteIntervals, cutoff, by = minuteIntervals), cutoff))
+}
+
+#################################################################################
+# For each tool (sorted by name) and each minute in xs, the average over all SUTs of the 'scale'd average
+# over the repetitions of the time series in 'column' (see timeGraph).
+# Returns a matrix: one row per tool, one column per X value.
+timeAverages <- function(dt, column, scale, xs){
   if (!(column %in% names(dt))) {
     stop("Missing column ", column)
   }
-
-  # minutes to plot, eg 3,6,9,10 for minuteIntervals=3 and cutoff=10
-  xs <- unique(c(seq(minuteIntervals, cutoff, by = minuteIntervals), cutoff))
 
   # value of a series at each minute in xs, padded with its last value if too short.
   # index i in the series represents minute i, ie position i+1 in the vector
@@ -202,7 +202,21 @@ timeGraph <- function(dt, column, scale, yLabel, minuteIntervals, cutoff, graphF
     # average of the averages over all the SUTs
     rowMeans(matrix(unlist(perSut), nrow = length(xs)))
   }, numeric(length(xs))))
-  ys <- matrix(ys, nrow = length(tools))
+  matrix(ys, nrow = length(tools))
+}
+
+#################################################################################
+# Shared implementation of time2xxGraph and time500Graph (see their documentation).
+# 'column' is the name of the timeSeries column in dt.
+# 'scale' is a function(values, endpoints) transforming the values of a SUT, where 'endpoints'
+#   is the number of distinct endpoints of that SUT.
+# 'yLabel' is the label of the Y axis.
+# Returns (invisibly) the plotted matrix: one row per tool, one column per X value.
+timeGraph <- function(dt, column, scale, yLabel, minuteIntervals, cutoff, graphFileName){
+
+  xs <- timeXs(minuteIntervals, cutoff)
+  tools <- sort(unique(dt$TOOL))
+  ys <- timeAverages(dt, column, scale, xs)
 
   n <- length(tools)
   colors <- rep(c("#1b9e77", "#d95f02", "#7570b3", "#e7298a", "#66a61e", "#e6ab02", "#a6761d", "#666666"),
@@ -405,7 +419,65 @@ bumpGraphTime2xx <- function(
   cutoff, # max X value.
   graphFileName  # output file name, typically ending with ".pdf"
 ){
+  xs <- timeXs(minuteIntervals, cutoff)
+  tools <- sort(unique(dt$TOOL))
+  n <- length(tools)
 
+  # average 2xx coverage (%) of each tool at each minute, as in time2xxGraph.
+  # rounded, so that equal scores are not considered different due to floating point errors
+  ys <- round(timeAverages(dt, "TIME2xx", function(values, endpoints) values / endpoints * 100, xs), 8)
+
+  # ranks: one row per tool, one column per X value. 1 is the best, ie highest coverage. ties are averaged
+  ranks <- matrix(apply(-ys, 2, rank, ties.method = "average"), nrow = n)
+  dimnames(ranks) <- list(tools, xs)
+
+  colors <- rep(c("#4e79a7", "#f28e2b", "#e15759", "#76b7b2", "#59a14f",
+                  "#b8860b", "#b07aa1", "#8b8b00", "#9c755f", "#7f7f7f"), length.out = n)
+  pchs <- rep(c(15:18, 0:2, 5, 6, 8), length.out = n)
+
+  # labels on one side, for the ranks in column k.
+  # Sorted by rank, and then by name for tied tools. The i-th label is placed at height i: as tied tools have
+  # their average rank, the labels of a tie are spread evenly around it, and so they do not overlap
+  sideLabels <- function(k) {
+    o <- order(ranks[, k], tools)
+    list(tool = o,
+         y = seq_len(n),
+         text = paste0(formatC(ranks[o, k], format = "fg"), ": ", tools[o]))
+  }
+  left <- sideLabels(1)
+  right <- sideLabels(length(xs))
+
+  pdf(paste0(GENERATED_FILES, "/", graphFileName), width = 9, height = 6)
+  tryCatch({
+    # margins large enough for the labels on both sides
+    labelWidth <- max(strwidth(c(left$text, right$text), units = "inches"))
+    par(mai = c(1, labelWidth + 0.3, 0.3, labelWidth + 0.3))
+
+    # Y reversed, so that the best rank 1 is on top
+    plot(NULL,
+         xlim = range(xs), ylim = c(n + 0.5, 0.5),
+         xlab = "Time (minutes)", ylab = "",
+         axes = FALSE)
+    axis(1, at = xs)
+    abline(h = seq_len(n), col = "gray90")
+
+    for (i in seq_len(n)) {
+      lines(xs, ranks[i, ], col = colors[i], lwd = 2)
+      points(xs, ranks[i, ], col = colors[i], pch = pchs[i])
+    }
+
+    # labels outside the plotting region, connected to the first/last point of their line in case of ties
+    gap <- diff(par("usr")[1:2]) * 0.02
+    segments(xs[1] - gap, left$y, xs[1], ranks[left$tool, 1], col = colors[left$tool], xpd = TRUE)
+    text(xs[1] - gap, left$y, left$text, col = colors[left$tool], pos = 2, xpd = TRUE)
+    last <- length(xs)
+    segments(xs[last] + gap, right$y, xs[last], ranks[right$tool, last], col = colors[right$tool], xpd = TRUE)
+    text(xs[last] + gap, right$y, right$text, col = colors[right$tool], pos = 4, xpd = TRUE)
+  }, finally = {
+    dev.off()
+  })
+
+  invisible(ranks)
 }
 
 

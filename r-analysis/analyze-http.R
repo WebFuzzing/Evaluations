@@ -389,6 +389,23 @@ rankStability <- function(dt, resultsLambda, graphFileName, repetitions, seed, y
   invisible(ks)
 }
 
+
+#################################################################################
+# Create a graph, in PDF format, for rank stability of results, stored in GENERATED_FILES.
+# The generated graph is similar to graphTop5Stability.
+# The Y axis has the same semantics, ie., 5 lines each representing the Top-Z rank stability.
+# However,  the X axis is different, as it follows the same X axis of time2xxGraph.
+# All SUTS are used, but ranking is computed at each point in time based on minuteIntervals.
+graphTop5Time2xx <- function(
+  dt, # the data frame, containing all experiment data
+  minuteIntervals, # how many minutes each X value is collected for
+  cutoff, # max X value.
+  graphFileName  # output file name, typically ending with ".pdf"
+){
+
+}
+
+
 splitEndpoint <- function(endpoint) {
   m <- regexpr(":", endpoint)
   if (m == -1){

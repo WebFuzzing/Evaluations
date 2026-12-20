@@ -391,12 +391,15 @@ rankStability <- function(dt, resultsLambda, graphFileName, repetitions, seed, y
 
 
 #################################################################################
-# Create a graph, in PDF format, for rank stability of results, stored in GENERATED_FILES.
-# The generated graph is similar to graphTop5Stability.
-# The Y axis has the same semantics, ie., 5 lines each representing the Top-Z rank stability.
-# However,  the X axis is different, as it follows the same X axis of time2xxGraph.
-# All SUTS are used, but ranking is computed at each point in time based on minuteIntervals.
-graphTop5Time2xx <- function(
+# Create a bump graph, in PDF format, for the ranks of different tools through time, stored in GENERATED_FILES.
+# The X axis follows the same X axis of time2xxGraph.
+# All SUTS are used, but ranking for Y axis is computed at each point in time based on minuteIntervals.
+# The name of the tools are displayed on left side for first data point in X axis, and then for their final
+# rank on right side at cutoff time.
+# The labels are in form "rank: tool", eg, "2: foo".
+# If two or more tools have the same score, their rank is averaged, and they are displayed sorted by tool name.
+# For example, if foo and bar are best with equal results, they fould be displayed as "1.5: bar" and "1.5: foo".
+bumpGraphTime2xx <- function(
   dt, # the data frame, containing all experiment data
   minuteIntervals, # how many minutes each X value is collected for
   cutoff, # max X value.

@@ -144,6 +144,15 @@ runDS3 <- function(){
 }
 
 
+ALLDS <- "allds"
+ALLDS_DATA_HTTP <- paste0("../results/",ALLDS,"/data_http_bb.csv")
+
+initALLDS <- function(){
+  target <- appendPaths("../results", ALLDS)
+  dir.create(target, showWarnings = FALSE)
+  setup("~/WORK/EXPERIMENTS/2027-llm/allds_0_4", target)
+}
+
 
 verifyAll <- function(){
 

@@ -278,7 +278,9 @@ rankStability <- function(dt, resultsLambda, graphFileName, repetitions, seed, y
 # For example, if foo and bar are best with equal results, they fould be displayed as "1.5: bar" and "1.5: foo".
 bumpGraphTime <- function(
   dt, # the data frame, containing all experiment data
-  column,
+  column, # the name of the timeSeries column in dt, ie, dt$column
+  scale,  # a function(values, endpoints) transforming the values of a SUT, where 'endpoints'
+          # is the number of distinct endpoints of that SUT. Same as in timeGraph, so ranks match its averages.
   minuteIntervals, # how many minutes each X value is collected for
   cutoff, # max X value.
   graphFileName  # output file name, typically ending with ".pdf"
@@ -287,11 +289,11 @@ bumpGraphTime <- function(
   tools <- sort(unique(dt$TOOL))
   n <- length(tools)
 
-  # average 2xx coverage (%) of each tool at each minute, as in time2xxGraph.
+  # average of each tool at each minute, as in timeGraph with the same 'scale'.
   # rounded, so that equal scores are not considered different due to floating point errors
-  ys <- round(timeAverages(dt, column, function(values, endpoints) values / endpoints * 100, xs), 8)
+  ys <- round(timeAverages(dt, column, scale, xs), 8)
 
-  # ranks: one row per tool, one column per X value. 1 is the best, ie highest coverage. ties are averaged
+  # ranks: one row per tool, one column per X value. 1 is the best, ie highest value. ties are averaged
   ranks <- matrix(apply(-ys, 2, rank, ties.method = "average"), nrow = n)
   dimnames(ranks) <- list(tools, xs)
 

@@ -162,7 +162,10 @@ bumpGraphTime2xx <- function(
   cutoff, # max X value.
   graphFileName  # output file name, typically ending with ".pdf"
 ){
-  bumpGraphTime(dt,"TIME2xx",minuteIntervals,cutoff,graphFileName)
+  bumpGraphTime(dt, "TIME2xx",
+                # as in time2xxGraph: percentage of the endpoints of the SUT
+                function(values, endpoints) values / endpoints * 100,
+                minuteIntervals, cutoff, graphFileName)
 }
 
 

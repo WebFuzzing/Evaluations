@@ -137,7 +137,9 @@ time2xxGraph <- function(
             # as in http_covered2xx: percentage of the endpoints of the SUT
             function(values, endpoints) values / endpoints * 100,
             "Average 2xx endpoint coverage (%)",
-            minuteIntervals, cutoff, graphFileName)
+            minuteIntervals, cutoff, graphFileName,
+            # a percentage can never be above 100
+            yCap = 100)
 }
 
 #################################################################################

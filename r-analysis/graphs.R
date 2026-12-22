@@ -9,11 +9,16 @@ source("commons.R")
 #   The average here is the average of the averages over the distincts SUTS, where values are then scaled as percentage
 #   based on how many distinct endpoints each SUT has (eg, as done in http_covered2xx).
 #   If a tool has no data for a SUT, it is considered a 0 value.
+#   If 'specifiedSUT' is set, Y is instead computed only on that single SUT (ie, average over its repetitions).
+#   All tools are still shown (with same colors as in the graphs over all SUTs), with 0 if no data on that SUT.
+#   In such case, the name of the SUT is used as title of the graph.
+#   If 'yCap' is set, Y never goes above it (eg, 100 for percentages).
 #   Not all timeSeries values have full length to reach the 'cutoff'.
 #   In those cases, values should be padded based on last value in the series.
 #   To avoid having lot of empty space, Y is cut between min y and max y values in all data.
 # Lines: graph has one line per TOOL, with distinct colors/formats to clearly distinguish them.
 # Legend: showing what tool each line is for. positioned top-left of the image.
+#   If 'yCap' leaves no room above the lines for the legend, the legend is instead placed outside, on the right.
 timeGraph <- function(
   dt,
   column, # the name of the timeSeries column in dt, ie, dt$column
@@ -22,12 +27,14 @@ timeGraph <- function(
   yLabel,
   minuteIntervals,
   cutoff,
-  graphFileName
+  graphFileName,
+  specifiedSUT = NULL, # optional, name of a single SUT to use instead of all of them
+  yCap = NULL # optional, max value of the Y axis
 ){
 
   xs <- timeXs(minuteIntervals, cutoff)
   tools <- sort(unique(dt$TOOL))
-  ys <- timeAverages(dt, column, scale, xs)
+  ys <- timeAverages(dt, column, scale, xs, specifiedSUT)
 
   n <- length(tools)
   colors <- rep(c("#1b9e77", "#d95f02", "#7570b3", "#e7298a", "#66a61e", "#e6ab02", "#a6761d", "#666666"),
@@ -39,20 +46,39 @@ timeGraph <- function(
   yMin <- min(ys)
   yMax <- max(ys)
   span <- max(yMax - yMin, 1)
-  yMax <- yMax + span * 0.07 * (n + 1)
+  yTop <- yMax + span * 0.07 * (n + 1)
 
-  pdf(paste0(GENERATED_FILES, "/",graphFileName))
+  # if the cap cuts the headroom, the legend would cover the lines: so it goes outside, on the right
+  legendOutside <- !is.null(yCap) && yTop > yCap
+  if (legendOutside) {
+    yTop <- yCap
+  }
+
+  title <- if (is.null(specifiedSUT)) NULL else specifiedSUT
+
+  pdf(paste0(GENERATED_FILES, "/",graphFileName), width = if (legendOutside) 9 else 7, height = 7)
   tryCatch({
+    if (legendOutside) {
+      # right margin large enough for the legend: text, plus space for the line sample
+      legendWidth <- max(strwidth(tools, units = "inches")) + 0.9
+      par(mai = c(par("mai")[1:3], legendWidth))
+    }
     plot(NULL,
-         xlim = range(xs), ylim = c(yMin, yMax),
-         xlab = "Time (minutes)", ylab = yLabel,
+         xlim = range(xs), ylim = c(yMin, yTop),
+         xlab = "Time (minutes)", ylab = yLabel, main = title,
          xaxt = "n")
     axis(1, at = xs)
     for (i in seq_len(n)) {
       lines(xs, ys[i, ], col = colors[i], lty = ltys[i], lwd = 2)
       points(xs, ys[i, ], col = colors[i], pch = pchs[i])
     }
-    legend("topleft", legend = tools, col = colors, lty = ltys, pch = pchs, lwd = 2, bty = "n")
+    if (legendOutside) {
+      # just outside the top-right corner of the plotting region
+      legend(par("usr")[2], par("usr")[4], legend = tools, col = colors, lty = ltys, pch = pchs, lwd = 2,
+             bty = "n", xpd = TRUE)
+    } else {
+      legend("topleft", legend = tools, col = colors, lty = ltys, pch = pchs, lwd = 2, bty = "n")
+    }
   }, finally = {
     dev.off()
   })
@@ -72,10 +98,20 @@ timeXs <- function(minuteIntervals, cutoff){
 #################################################################################
 # For each tool (sorted by name) and each minute in xs, the average over all SUTs of the 'scale'd average
 # over the repetitions of the time series in 'column' (see timeGraph).
+# If 'suts' is not NULL, only those SUTs are used in the average. Tools are still all the ones in dt.
 # Returns a matrix: one row per tool, one column per X value.
-timeAverages <- function(dt, column, scale, xs){
+timeAverages <- function(dt, column, scale, xs, suts = NULL){
   if (!(column %in% names(dt))) {
     stop("Missing column ", column)
+  }
+  allSuts <- sort(unique(dt$SUT))
+  if (is.null(suts)) {
+    suts <- allSuts
+  } else {
+    errors <- setdiff(suts, allSuts)
+    if (length(errors) > 0) {
+      stop("Unrecognized SUT names: ", toString(errors))
+    }
   }
 
   # value of a series at each minute in xs, padded with its last value if too short.
@@ -89,7 +125,6 @@ timeAverages <- function(dt, column, scale, xs){
   }
 
   tools <- sort(unique(dt$TOOL))
-  suts <- sort(unique(dt$SUT))
 
   # matrix: one row per tool, one column per X value
   ys <- t(vapply(tools, function(tool) {

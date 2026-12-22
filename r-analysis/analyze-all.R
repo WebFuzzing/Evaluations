@@ -3,7 +3,7 @@ source("tables-comparison.R")
 source("analyze-http.R")
 source("analyze-jacoco.R")
 
-all <- function(){
+run <- function(){
 
   http <-  read.csv(DATA_HTTP_BB_CSV_FILE, header = T)
   jacoco <- read.csv(DATA_JACOCO_BB_CSV_FILE, header = T)

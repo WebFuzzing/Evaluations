@@ -400,7 +400,7 @@ http_covered500 <- function(dt,mask){
 }
 
 ################################################################
-all <- function(dataOutPath = RESULT_DIR_OUT) {
+run <- function(dataOutPath = RESULT_DIR_OUT) {
 
   dt <- read.csv(appendPaths(dataOutPath, DATA_FILE_NAME), header = T)
 

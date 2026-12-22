@@ -5,15 +5,15 @@ dir.create("generated_files", showWarnings = FALSE)
 setwd("r-analysis")
 
 source("analyze-http.R")
-all()
+run()
 
 source("analyze-jacoco.R")
-all()
+run()
 
 source("analyze-all.R")
-all()
+run()
 
 source("analyze-wfc.R")
-all()
+run()
 
 setwd(cwd)

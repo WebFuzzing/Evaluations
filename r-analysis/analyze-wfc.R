@@ -476,7 +476,7 @@ multiToolFaultComparison <- function(
 }
 
 
-all <- function(dataOutPath = RESULT_DIR_OUT){
+run <- function(dataOutPath = RESULT_DIR_OUT){
   DATA_FILE <- appendPaths(dataOutPath, DATA_FILE_NAME)
 
   multiToolFaultComparison(DATA_FILE, "comparisonFaults","tex")

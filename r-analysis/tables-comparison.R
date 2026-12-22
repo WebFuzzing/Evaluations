@@ -12,15 +12,7 @@
 TEX <- "tex"
 MD  <- "md"
 
-verifyDataFrame <- function(dt){
 
-  if(! ("SUT" %in% names(dt))){
-    stop("Data frame has no column called SUT")
-  }
-  if(! ("TOOL" %in% names(dt))){
-    stop("Data frame has no column called TOOL")
-  }
-}
 
 verifyFormat <- function(format){
   if( format != TEX && format != MD){

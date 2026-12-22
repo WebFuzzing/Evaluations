@@ -112,3 +112,13 @@ appendPaths <- function(path, file){
   # Join with a single slash
   paste0(path, "/", file)
 }
+
+verifyDataFrame <- function(dt){
+
+  if(! ("SUT" %in% names(dt))){
+    stop("Data frame has no column called SUT")
+  }
+  if(! ("TOOL" %in% names(dt))){
+    stop("Data frame has no column called TOOL")
+  }
+}

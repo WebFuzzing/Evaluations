@@ -127,6 +127,21 @@ initDS3 <- function(){
   setup("~/WORK/EXPERIMENTS/2027-llm/deepseek_0_4_1h", target)
 }
 
+runDS3 <- function(){
+
+  source("analyze-http.R")
+  source("graphs.R")
+  dt <- read.csv(DS3_DATA_HTTP, header = T)
+
+  for(selection in SELECTION_3){
+    timeGraph(dt, "TIME2xx",
+              scale_percentage,
+              "Average 2xx endpoint coverage (%)",
+              3, 60, paste0("ds3_",selection,".pdf"),
+              specifiedSUT = selection,
+              yCap = 100)
+  }
+}
 
 
 

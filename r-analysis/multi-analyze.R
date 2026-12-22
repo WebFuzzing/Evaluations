@@ -88,6 +88,10 @@ runAll10 <- function(){
   bumpGraphTime2xx(dt,1,10, "all10BumpGraph.pdf")
 }
 
+
+SELECTION_3 <- c("gdpr-kv","management-cassandra","pn-paper-tracker")
+
+
 LONG3 <- "long3"
 LONG3_DATA_HTTP <- paste0("../results/",LONG3,"/data_http_bb.csv")
 
@@ -95,6 +99,22 @@ initLong3 <- function(){
   target <- appendPaths("../results", LONG3)
   dir.create(target, showWarnings = FALSE)
   setup("~/WORK/EXPERIMENTS/2027-llm/long3_0_4_10h", target)
+}
+
+runLong3 <- function(){
+
+  source("analyze-http.R")
+  source("graphs.R")
+  dt <- read.csv(LONG3_DATA_HTTP, header = T)
+
+  for(selection in SELECTION_3){
+    timeGraph(dt, "TIME2xx",
+            scale_percentage,
+            "Average 2xx endpoint coverage (%)",
+            30, 600, paste0("long3_",selection,".pdf"),
+              specifiedSUT = selection,
+              yCap = 100)
+  }
 }
 
 
@@ -112,10 +132,8 @@ initDS3 <- function(){
 
 verifyAll <- function(){
 
-  selection <- c("gdpr-kv","management-cassandra","pn-paper-tracker")
-
   verifyCSV(TOP3_DATA_HTTP, SUTS)
   verifyCSV(ALL10_DATA_HTTP, SUTS)
-  verifyCSV(LONG3_DATA_HTTP,selection)
-  verifyCSV(DS3_DATA_HTTP,selection)
+  verifyCSV(LONG3_DATA_HTTP,SELECTION_3)
+  verifyCSV(DS3_DATA_HTTP,SELECTION_3)
 }

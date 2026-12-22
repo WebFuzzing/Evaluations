@@ -393,6 +393,8 @@ http_covered2xx <- function(dt,mask){
   return(cov)
 }
 
+scale_percentage <- function(values, n) values / n * 100
+
 http_covered500 <- function(dt,mask){
   cov <- dt$COVERED500[mask]
   if(length(cov) == 0){

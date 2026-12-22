@@ -153,11 +153,34 @@ initALLDS <- function(){
   setup("~/WORK/EXPERIMENTS/2027-llm/allds_0_4", target)
 }
 
+runALLDS <- function(){
+
+  source("analyze-http.R")
+
+  all10 <- read.csv(ALL10_DATA_HTTP, header = T)
+  # results of these tools are replaced by the ones in allds
+  all10 <- all10[!(all10$TOOL %in% c("autoresttest", "strix")), ]
+
+  allds <- read.csv(ALLDS_DATA_HTTP, header = T)
+  if (!identical(names(all10), names(allds))) {
+    stop("Different columns in ", ALL10_DATA_HTTP, " and ", ALLDS_DATA_HTTP)
+  }
+
+  dt <- rbind(all10, allds)
+
+  suts <- sort(unique(dt$SUT))
+
+  tableManyConfigs(dt,http_covered2xx, "alldsComparison2xx", "tex", suts)
+  tableManyConfigs(dt,http_covered500, "alldsComparison500", "tex",suts)
+  tableManyConfigs(dt,http_covered2xx, "alldsComparison2xx", "md", suts)
+  tableManyConfigs(dt,http_covered500, "alldsComparison500", "md",suts)
+
+}
 
 verifyAll <- function(){
-
   verifyCSV(TOP3_DATA_HTTP, SUTS)
   verifyCSV(ALL10_DATA_HTTP, SUTS)
   verifyCSV(LONG3_DATA_HTTP,SELECTION_3)
   verifyCSV(DS3_DATA_HTTP,SELECTION_3)
+  verifyCSV(ALLDS_DATA_HTTP, SUTS)
 }

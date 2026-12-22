@@ -89,6 +89,7 @@ runAll10 <- function(){
 }
 
 LONG3 <- "long3"
+LONG3_DATA_HTTP <- paste0("../results/",LONG3,"/data_http_bb.csv")
 
 initLong3 <- function(){
   target <- appendPaths("../results", LONG3)
@@ -98,6 +99,7 @@ initLong3 <- function(){
 
 
 DS3 <- "ds3"
+DS3_DATA_HTTP <- paste0("../results/",DS3,"/data_http_bb.csv")
 
 initDS3 <- function(){
   target <- appendPaths("../results", DS3)
@@ -109,6 +111,11 @@ initDS3 <- function(){
 
 
 verifyAll <- function(){
+
+  selection <- c("gdpr-kv","management-cassandra","pn-paper-tracker")
+
   verifyCSV(TOP3_DATA_HTTP, SUTS)
   verifyCSV(ALL10_DATA_HTTP, SUTS)
+  verifyCSV(LONG3_DATA_HTTP,selection)
+  verifyCSV(DS3_DATA_HTTP,selection)
 }

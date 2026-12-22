@@ -88,6 +88,25 @@ runAll10 <- function(){
   bumpGraphTime2xx(dt,1,10, "all10BumpGraph.pdf")
 }
 
+LONG3 <- "long3"
+
+initLong3 <- function(){
+  target <- appendPaths("../results", LONG3)
+  dir.create(target, showWarnings = FALSE)
+  setup("~/WORK/EXPERIMENTS/2027-llm/long3_0_4_10h", target)
+}
+
+
+DS3 <- "ds3"
+
+initDS3 <- function(){
+  target <- appendPaths("../results", DS3)
+  dir.create(target, showWarnings = FALSE)
+  setup("~/WORK/EXPERIMENTS/2027-llm/deepseek_0_4_1h", target)
+}
+
+
+
 
 verifyAll <- function(){
   verifyCSV(TOP3_DATA_HTTP, SUTS)

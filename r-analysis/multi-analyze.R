@@ -113,7 +113,7 @@ runLong3 <- function(){
             "Average 2xx endpoint coverage (%)",
             30, 600, paste0("long3_",selection,".pdf"),
               specifiedSUT = selection,
-              yCap = 100)
+              yCap = 100, showFinal = TRUE)
   }
 }
 
@@ -139,7 +139,7 @@ runDS3 <- function(){
               "Average 2xx endpoint coverage (%)",
               3, 60, paste0("ds3_",selection,".pdf"),
               specifiedSUT = selection,
-              yCap = 100)
+              yCap = 100, showFinal = TRUE)
   }
 }
 

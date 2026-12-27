@@ -139,7 +139,7 @@ time2xxGraph <- function(
             "Average 2xx endpoint coverage (%)",
             minuteIntervals, cutoff, graphFileName,
             # a percentage can never be above 100
-            yCap = 100)
+            yCap = 100, ,showStartEnd = TRUE)
 }
 
 #################################################################################
@@ -155,7 +155,7 @@ time500Graph <- function(
             # as in http_covered500: raw number of endpoints
             function(values, endpoints) values,
             "Average number of endpoints with 500 faults",
-            minuteIntervals, cutoff, graphFileName)
+            minuteIntervals, cutoff, graphFileName, ,showStartEnd = TRUE)
 }
 
 bumpGraphTime2xx <- function(

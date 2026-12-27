@@ -87,8 +87,8 @@ runAll10 <- function(){
   graphTop5Stability(dt,http_covered2xx, "all10Top5Stability.pdf")
   bumpGraphTime2xx(dt,1,10, "all10BumpGraph.pdf")
 
-  tableToolSummaryXY("Tool",dt, "2xx", http_covered2xx, dt, "500", http_covered500,"all10Overall", "tex", addBestOn = FALSE)
-  tableToolSummaryXY("Tool",dt, "2xx", http_covered2xx, dt, "500", http_covered500,"all10Overall", "md", addBestOn = FALSE)
+  # tableToolSummaryXY("Tool",dt, "2xx", http_covered2xx, dt, "500", http_covered500,"all10Overall", "tex", addBestOn = FALSE)
+  # tableToolSummaryXY("Tool",dt, "2xx", http_covered2xx, dt, "500", http_covered500,"all10Overall", "md", addBestOn = FALSE)
 }
 
 
@@ -178,9 +178,8 @@ runALLDS <- function(){
   tableManyConfigs(dt,http_covered2xx, "alldsComparison2xx", "md", suts)
   tableManyConfigs(dt,http_covered500, "alldsComparison500", "md",suts)
 
-  tableToolSummaryXY("Tool",dt, "2xx", http_covered2xx, dt, "500", http_covered500,"alldsOverall", "tex", addBestOn = FALSE)
-  tableToolSummaryXY("Tool",dt, "2xx", http_covered2xx, dt, "500", http_covered500,"alldsOverall", "md", addBestOn = FALSE)
-
+  # tableToolSummaryXY("Tool",dt, "2xx", http_covered2xx, dt, "500", http_covered500,"alldsOverall", "tex", addBestOn = FALSE)
+  # tableToolSummaryXY("Tool",dt, "2xx", http_covered2xx, dt, "500", http_covered500,"alldsOverall", "md", addBestOn = FALSE)
 }
 
 verifyAll <- function(){

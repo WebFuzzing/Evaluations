@@ -184,3 +184,11 @@ verifyAll <- function(){
   verifyCSV(DS3_DATA_HTTP,SELECTION_3)
   verifyCSV(ALLDS_DATA_HTTP, SUTS)
 }
+
+runAll <- function(){
+  runTop3()
+  runAll10()
+  runLong3()
+  runDS3()
+  runALLDS()
+}

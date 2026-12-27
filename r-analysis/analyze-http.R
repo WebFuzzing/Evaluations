@@ -11,6 +11,11 @@ library(yaml)
 
 DATA_FILE_NAME <- "/data_http_bb.csv"
 
+# full path of the data file in the default results folder.
+# Used in analyze-all.R, which sources more than one analyze-*.R script: there, DATA_FILE_NAME cannot be used,
+# as each script overrides it with its own value.
+DATA_HTTP_BB_CSV_FILE <- appendPaths(RESULT_DIR_OUT, DATA_FILE_NAME)
+
 ## aggregate raw coverage to file based on results produced by HTTP Proxy
 init <- function(rawDataPath = RESULT_DIR_IN, dataOutPath = RESULT_DIR_OUT) {
 

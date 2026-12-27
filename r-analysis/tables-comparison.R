@@ -9,6 +9,8 @@
 ## while still trying to re-use as much of the same R code as possible.
 ################################################################################
 
+source("commons.R")
+
 TEX <- "tex"
 MD  <- "md"
 
@@ -443,9 +445,11 @@ tableManyConfigs <- function(
 # Instead, each row is per TOOL, with average results over all SUTs.
 # But, as now we have more space for columns, we can consider more than 1 metric.
 # We use 3: X, Y and Z. These are specified via lambdas.
-# A fourth column is then used to show average ranks over these 3 metrics.
+# A "Best-On" column then shows on how many (SUT, metric) pairs each TOOL is the only best,
+# and a last "Overall" column shows average ranks over these 3 metrics and Best-On.
 # Best results (ie lowest ranks) are highlighted.
-tableToolSummary <- function(
+# See tableToolSummaryXY for the same table with only 2 metrics.
+tableToolSummaryXYZ <- function(
   toolLabel, # the label used for the TOOL column
   xDt, # the data frame for X, containing all experiment data.
   xName, # the label used for the X data column
@@ -459,37 +463,76 @@ tableToolSummary <- function(
   tableFileName,  # output file name, without file ending type
   format # either "tex" or "md"
 ) {
+  tableToolSummaryMetrics(toolLabel,
+                          list(list(dt = xDt, name = xName, lambda = xLambda),
+                               list(dt = yDt, name = yName, lambda = yLambda),
+                               list(dt = zDt, name = zName, lambda = zLambda)),
+                          tableFileName, format)
+}
 
-  verifyDataFrame(xDt)
-  verifyDataFrame(yDt)
-  verifyDataFrame(zDt)
+#############################################################################
+# Same as tableToolSummaryXYZ, but with only 2 metrics: X and Y.
+tableToolSummaryXY <- function(
+  toolLabel, # the label used for the TOOL column
+  xDt, # the data frame for X, containing all experiment data.
+  xName, # the label used for the X data column
+  xLambda, # a lambda(dt,mask) returning an array/list of result values for X.
+  yDt, # the data frame for Y, containing all experiment data.
+  yName, # the label used for the Y data column
+  yLambda, # a lambda(dt,mask) returning an array/list of result values for Y.
+  tableFileName,  # output file name, without file ending type
+  format # either "tex" or "md"
+) {
+  tableToolSummaryMetrics(toolLabel,
+                          list(list(dt = xDt, name = xName, lambda = xLambda),
+                               list(dt = yDt, name = yName, lambda = yLambda)),
+                          tableFileName, format)
+}
 
-  suts <-  sort(unique(xDt$SUT))
-  tools <- sort(unique(xDt$TOOL))
+#############################################################################
+# Shared implementation of tableToolSummaryXYZ and tableToolSummaryXY (see their documentation),
+# for any number of metrics.
+# 'metrics' is a list where each element is a list(dt, name, lambda) for one metric column, in order.
+# SUTs and TOOLs are taken from the data frame of the first metric.
+tableToolSummaryMetrics <- function(
+  toolLabel, # the label used for the TOOL column
+  metrics, # list of list(dt, name, lambda), one per metric column
+  tableFileName,  # output file name, without file ending type
+  format # either "tex" or "md"
+) {
+
+  if (length(metrics) < 1) {
+    stop("No metrics")
+  }
+  for (m in metrics) {
+    verifyDataFrame(m$dt)
+  }
+  nm <- length(metrics)
+
+  suts <-  sort(unique(metrics[[1]]$dt$SUT))
+  tools <- sort(unique(metrics[[1]]$dt$TOOL))
 
   TABLE <- paste0(GENERATED_FILES, "/", tableFileName, ".", format)
   unlink(TABLE)
   sink(TABLE, append = TRUE, split = TRUE)
 
-
+  names <- vapply(metrics, function(m) m$name, character(1))
 
   tryCatch({
+    # metric columns, plus Best-On and Overall
     if(format == TEX){
-      cat("\\begin{tabular}{ l rrrrr", "  }\\\\ \n")
+      cat("\\begin{tabular}{ l ", strrep("r", nm + 2), "   }\\\\ \n", sep = "")
       cat("\\toprule \n")
-      cat(toolLabel," & ", xName," & ", yName," & ", zName," & Best-On & Overall \\\\ \n", sep = "")
+      cat(toolLabel, " & ", paste(names, collapse = " & "), " & Best-On & Overall \\\\ \n", sep = "")
     }
     if(format == MD){
-      cat("|", toolLabel," | ", xName," | ", yName," | ", zName," | Best-On | Overall | \n", sep = "")
-      cat("|:---|---:|---:|---:|---:|---:| \n")
+      cat("|", toolLabel, " | ", paste(names, collapse = " | "), " | Best-On | Overall | \n", sep = "")
+      cat("|:---|", strrep("---:|", nm + 2), " \n", sep = "")
     }
 
-    avgsX <- matrix(nrow = length(suts), ncol = length(tools))
-    ranksX <- matrix(nrow = length(suts), ncol = length(tools))
-    avgsY <- matrix(nrow = length(suts), ncol = length(tools))
-    ranksY <- matrix(nrow = length(suts), ncol = length(tools))
-    avgsZ <- matrix(nrow = length(suts), ncol = length(tools))
-    ranksZ <- matrix(nrow = length(suts), ncol = length(tools))
+    # for each metric, average and rank of each tool (columns) on each SUT (rows)
+    avgs <- lapply(seq_len(nm), function(k) matrix(nrow = length(suts), ncol = length(tools)))
+    ranks <- lapply(seq_len(nm), function(k) matrix(nrow = length(suts), ncol = length(tools)))
 
     toolBest <- rep(0, length(tools))
 
@@ -500,101 +543,63 @@ tableToolSummary <- function(
     for (j in 1:length(suts)) {
       sut <- suts[[j]]
 
-      for (i in 1:length(tools)){
-        t <- tools[i]
-        mask <- xDt$SUT==sut & xDt$TOOL==t
-        avgsX[j,i] <- mean(xLambda(xDt, mask))
-
-        mask <- yDt$SUT==sut & yDt$TOOL==t
-        avgsY[j,i] <- mean(yLambda(yDt, mask))
-
-        mask <- zDt$SUT==sut & zDt$TOOL==t
-        avgsZ[j,i] <- mean(zLambda(zDt, mask))
+      for (k in seq_len(nm)) {
+        dt <- metrics[[k]]$dt
+        for (i in 1:length(tools)){
+          mask <- dt$SUT==sut & dt$TOOL==tools[i]
+          avgs[[k]][j,i] <- mean(metrics[[k]]$lambda(dt, mask))
+        }
       }
 
-      ranksX[j,] <- rank(-avgsX[j,])
-      ranksY[j,] <- rank(-avgsY[j,])
-      ranksZ[j,] <- rank(-avgsZ[j,])
+      for (k in seq_len(nm)) {
+        ranks[[k]][j,] <- rank(-avgs[[k]][j,])
+      }
 
-      bestX <- max(avgsX[j,])
-      bestY <- max(avgsY[j,])
-      bestZ <- max(avgsZ[j,])
-
-      if(sum(avgsX[j,] == bestX) == 1)  toolBest[which(avgsX[j,] == bestX)] <- toolBest[which(avgsX[j,] == bestX)] + 1
-      if(sum(avgsY[j,] == bestY) == 1)  toolBest[which(avgsY[j,] == bestY)] <- toolBest[which(avgsY[j,] == bestY)] + 1
-      if(sum(avgsZ[j,] == bestZ) == 1)  toolBest[which(avgsZ[j,] == bestZ)] <- toolBest[which(avgsZ[j,] == bestZ)] + 1
+      # a tool is best on a SUT for a metric only if no other tool has the same best value
+      for (k in seq_len(nm)) {
+        best <- max(avgs[[k]][j,])
+        if(sum(avgs[[k]][j,] == best) == 1)  toolBest[which(avgs[[k]][j,] == best)] <- toolBest[which(avgs[[k]][j,] == best)] + 1
+      }
     }
 
     ranksK <- rank(-toolBest)
 
-    bestRX <- min(colMeans(ranksX))
-    bestRY <- min(colMeans(ranksY))
-    bestRZ <- min(colMeans(ranksZ))
+    meanRanks <- lapply(ranks, colMeans)
+    bestR <- vapply(meanRanks, min, numeric(1))
     bestRK <- min(ranksK)
 
-    overall <- (colMeans(ranksX) + colMeans(ranksY) + colMeans(ranksZ) + ranksK) / 4
+    # summed in the same order as in the original code with 3 metrics, ie X + Y + Z + K
+    overall <- (Reduce(`+`, meanRanks) + ranksK) / (nm + 1)
     bestOverall <- min(overall)
+
+    if(format == TEX) mark <- "\\cellcolor{gray!30} "
+    if(format == MD)  mark <- "__"
+
+    # one cell: value with its rank in parenthesis, highlighted if best
+    cell <- function(value, r, isBest, digits) {
+      if(format == TEX) cat(" & ")
+      if(format == MD) cat(" | ")
+      if(isBest){
+        cat(mark)
+      }
+      cat(formatC(value, digits = digits, format = "f"))
+      cat(" (",formatC(r, digits = digits, format = "f"),")",sep="")
+      if(isBest){
+        if(format == MD) cat(mark)
+      }
+    }
 
     for (i in 1:length(tools)){
       if(format == TEX) cat("\\emph{", tools[i], "}", sep = "")
       if(format == MD)  cat("|_", tools[i], "_", sep = "")
 
-      x <- mean(avgsX[,i])
-      y <- mean(avgsY[,i])
-      z <- mean(avgsZ[,i])
-      k <- toolBest[i]
-      rX <- mean(ranksX[,i])
-      rY <- mean(ranksY[,i])
-      rZ <- mean(ranksZ[,i])
+      for (k in seq_len(nm)) {
+        r <- mean(ranks[[k]][,i])
+        cell(mean(avgs[[k]][,i]), r, r == bestR[k], 1)
+      }
+
       rK <- ranksK[i]
-
-      if(format == TEX) mark <- "\\cellcolor{gray!30} "
-      if(format == MD)  mark <- "__"
-
-      if(format == TEX) cat(" & ")
-      if(format == MD) cat(" | ")
-      if(rX == bestRX){
-        cat(mark)
-      }
-      cat(formatC(x, digits = 1, format = "f"))
-      cat(" (",formatC(rX, digits = 1, format = "f"),")",sep="")
-      if(rX == bestRX){
-        if(format == MD) cat(mark)
-      }
-
-
-      if(format == TEX) cat(" & ")
-      if(format == MD) cat(" | ")
-      if(rY == bestRY){
-        cat(mark)
-      }
-      cat(formatC(y, digits = 1, format = "f"))
-      cat(" (",formatC(rY, digits = 1, format = "f"),")",sep="")
-      if(rY == bestRY){
-        if(format == MD) cat(mark)
-      }
-
-      if(format == TEX) cat(" & ")
-      if(format == MD) cat(" | ")
-      if(rZ == bestRZ){
-        cat(mark)
-      }
-      cat(formatC(z, digits = 1, format = "f"))
-      cat(" (",formatC(rZ, digits = 1, format = "f"),")",sep="")
-      if(rZ == bestRZ){
-        if(format == MD) cat(mark)
-      }
-
-      if(format == TEX) cat(" & ")
-      if(format == MD) cat(" | ")
-      if(rK == bestRK){
-        cat(mark)
-      }
-      cat(formatC(k, digits = 0, format = "f"))
-      cat(" (",formatC(rK, digits = 0, format = "f"),")",sep="")
-      if(rK == bestRK){
-        if(format == MD) cat(mark)
-      }
+      cell(toolBest[i], rK, rK == bestRK, 0)
 
       best <- overall[i]
 

@@ -8,7 +8,7 @@ run <- function(){
   http <-  read.csv(DATA_HTTP_BB_CSV_FILE, header = T)
   jacoco <- read.csv(DATA_JACOCO_BB_CSV_FILE, header = T)
 
-  tableToolSummary(
+  tableToolSummaryXYZ(
     "Tools", # the label used for the TOOL column
     http, # the data frame for X, containing all experiment data.
     "\\%2xx", # the label used for the X data column
@@ -23,7 +23,7 @@ run <- function(){
     TEX # either "tex" or "md"
   )
 
-  tableToolSummary(
+  tableToolSummaryXYZ(
     "Tools", # the label used for the TOOL column
     http, # the data frame for X, containing all experiment data.
     "%2xx", # the label used for the X data column

@@ -8,6 +8,11 @@ source("tables-comparison.R")
 
 DATA_FILE_NAME <- "/data_jacoco_bb.csv"
 
+# full path of the data file in the default results folder.
+# Used in analyze-all.R, which sources more than one analyze-*.R script: there, DATA_FILE_NAME cannot be used,
+# as each script overrides it with its own value.
+DATA_JACOCO_BB_CSV_FILE <- appendPaths(RESULT_DIR_OUT, DATA_FILE_NAME)
+
 ## init raw  coverage file to DATA_FILE based on results produced by jacoco
 init <- function(rawDataPath = RESULT_DIR_IN, dataOutPath = RESULT_DIR_OUT) {
 

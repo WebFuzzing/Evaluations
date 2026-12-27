@@ -447,6 +447,7 @@ tableManyConfigs <- function(
 # We use 3: X, Y and Z. These are specified via lambdas.
 # A "Best-On" column then shows on how many (SUT, metric) pairs each TOOL is the only best,
 # and a last "Overall" column shows average ranks over these 3 metrics and Best-On.
+# If 'addBestOn' is FALSE, there is no Best-On column, and Overall is the average of the ranks of the 3 metrics only.
 # Rows are sorted by Overall, with the best (ie lowest) on top.
 # Best results (ie lowest ranks) are highlighted.
 # See tableToolSummaryXY for the same table with only 2 metrics.
@@ -462,13 +463,14 @@ tableToolSummaryXYZ <- function(
   zName, # the label used for the Z data column
   zLambda, # a lambda(dt,mask) returning an array/list of result values for Z.
   tableFileName,  # output file name, without file ending type
-  format # either "tex" or "md"
+  format, # either "tex" or "md"
+  addBestOn = TRUE # whether to have the Best-On column, and use it in the Overall ranking
 ) {
   tableToolSummaryMetrics(toolLabel,
                           list(list(dt = xDt, name = xName, lambda = xLambda),
                                list(dt = yDt, name = yName, lambda = yLambda),
                                list(dt = zDt, name = zName, lambda = zLambda)),
-                          tableFileName, format)
+                          tableFileName, format, addBestOn)
 }
 
 #############################################################################
@@ -482,12 +484,13 @@ tableToolSummaryXY <- function(
   yName, # the label used for the Y data column
   yLambda, # a lambda(dt,mask) returning an array/list of result values for Y.
   tableFileName,  # output file name, without file ending type
-  format # either "tex" or "md"
+  format, # either "tex" or "md"
+  addBestOn = TRUE # whether to have the Best-On column, and use it in the Overall ranking
 ) {
   tableToolSummaryMetrics(toolLabel,
                           list(list(dt = xDt, name = xName, lambda = xLambda),
                                list(dt = yDt, name = yName, lambda = yLambda)),
-                          tableFileName, format)
+                          tableFileName, format, addBestOn)
 }
 
 #############################################################################
@@ -499,7 +502,8 @@ tableToolSummaryMetrics <- function(
   toolLabel, # the label used for the TOOL column
   metrics, # list of list(dt, name, lambda), one per metric column
   tableFileName,  # output file name, without file ending type
-  format # either "tex" or "md"
+  format, # either "tex" or "md"
+  addBestOn = TRUE # whether to have the Best-On column, and use it in the Overall ranking
 ) {
 
   if (length(metrics) < 1) {
@@ -517,18 +521,19 @@ tableToolSummaryMetrics <- function(
   unlink(TABLE)
   sink(TABLE, append = TRUE, split = TRUE)
 
+  # metric columns, plus Best-On (if added) and Overall
   names <- vapply(metrics, function(m) m$name, character(1))
+  headers <- c(names, if (addBestOn) "Best-On", "Overall")
 
   tryCatch({
-    # metric columns, plus Best-On and Overall
     if(format == TEX){
-      cat("\\begin{tabular}{ l ", strrep("r", nm + 2), "   }\\\\ \n", sep = "")
+      cat("\\begin{tabular}{ l ", strrep("r", length(headers)), "   }\\\\ \n", sep = "")
       cat("\\toprule \n")
-      cat(toolLabel, " & ", paste(names, collapse = " & "), " & Best-On & Overall \\\\ \n", sep = "")
+      cat(toolLabel, " & ", paste(headers, collapse = " & "), " \\\\ \n", sep = "")
     }
     if(format == MD){
-      cat("|", toolLabel, " | ", paste(names, collapse = " | "), " | Best-On | Overall | \n", sep = "")
-      cat("|:---|", strrep("---:|", nm + 2), " \n", sep = "")
+      cat("|", toolLabel, " | ", paste(headers, collapse = " | "), " | \n", sep = "")
+      cat("|:---|", strrep("---:|", length(headers)), " \n", sep = "")
     }
 
     # for each metric, average and rank of each tool (columns) on each SUT (rows)
@@ -569,8 +574,13 @@ tableToolSummaryMetrics <- function(
     bestR <- vapply(meanRanks, min, numeric(1))
     bestRK <- min(ranksK)
 
-    # summed in the same order as in the original code with 3 metrics, ie X + Y + Z + K
-    overall <- (Reduce(`+`, meanRanks) + ranksK) / (nm + 1)
+    # summed in the same order as in the original code with 3 metrics, ie X + Y + Z + K.
+    # without Best-On, only the ranks of the metrics are averaged
+    if (addBestOn) {
+      overall <- (Reduce(`+`, meanRanks) + ranksK) / (nm + 1)
+    } else {
+      overall <- Reduce(`+`, meanRanks) / nm
+    }
     bestOverall <- min(overall)
 
     if(format == TEX) mark <- "\\cellcolor{gray!30} "
@@ -600,8 +610,10 @@ tableToolSummaryMetrics <- function(
         cell(mean(avgs[[k]][,i]), r, r == bestR[k], 1)
       }
 
-      rK <- ranksK[i]
-      cell(toolBest[i], rK, rK == bestRK, 0)
+      if (addBestOn) {
+        rK <- ranksK[i]
+        cell(toolBest[i], rK, rK == bestRK, 0)
+      }
 
       best <- overall[i]
 

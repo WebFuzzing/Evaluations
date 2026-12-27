@@ -447,6 +447,7 @@ tableManyConfigs <- function(
 # We use 3: X, Y and Z. These are specified via lambdas.
 # A "Best-On" column then shows on how many (SUT, metric) pairs each TOOL is the only best,
 # and a last "Overall" column shows average ranks over these 3 metrics and Best-On.
+# Rows are sorted by Overall, with the best (ie lowest) on top.
 # Best results (ie lowest ranks) are highlighted.
 # See tableToolSummaryXY for the same table with only 2 metrics.
 tableToolSummaryXYZ <- function(
@@ -589,7 +590,8 @@ tableToolSummaryMetrics <- function(
       }
     }
 
-    for (i in 1:length(tools)){
+    # rows sorted by Overall, best (ie lowest) on top. ties keep the alphabetical order of the tools
+    for (i in order(overall)){
       if(format == TEX) cat("\\emph{", tools[i], "}", sep = "")
       if(format == MD)  cat("|_", tools[i], "_", sep = "")
 

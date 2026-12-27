@@ -19,9 +19,10 @@ source("commons.R")
 # Lines: graph has one line per TOOL, with distinct colors/formats to clearly distinguish them.
 # Legend: showing what tool each line is for. positioned top-left of the image.
 #   If 'yCap' leaves no room above the lines for the legend, the legend is instead placed outside, on the right.
-# If 'showFinal' is TRUE, the Y value of each line at its right-most point is written above it, with 1 digit
-#   precision (eg, 74.3). Lines with the same displayed value share a single label.
-#   Labels of close values are spread vertically, keeping their order, so that they do not overlap.
+# If 'showStartEnd' is TRUE, the Y value of each line at its left-most and right-most points is written next to them,
+#   with 1 digit precision (eg, 74.3). Lines with the same displayed value share a single label.
+#   Labels are above their points but, among close values, the lowest one is written below its point.
+#   Labels are then spread vertically if needed, keeping their order, so that they do not overlap.
 #   They have a white background, to be readable when crossing lines.
 timeGraph <- function(
   dt,
@@ -34,7 +35,7 @@ timeGraph <- function(
   graphFileName,
   specifiedSUT = NULL, # optional, name of a single SUT to use instead of all of them
   yCap = NULL, # optional, max value of the Y axis
-  showFinal = FALSE # whether to write the final value of each line above its right-most point
+  showStartEnd = FALSE # whether to write the first and final value of each line next to its left/right-most point
 ){
 
   xs <- timeXs(minuteIntervals, cutoff)
@@ -77,38 +78,9 @@ timeGraph <- function(
       lines(xs, ys[i, ], col = colors[i], lty = ltys[i], lwd = 2)
       points(xs, ys[i, ], col = colors[i], pch = pchs[i])
     }
-    if (showFinal) {
-      last <- length(xs)
-      finals <- formatC(ys[, last], digits = 1, format = "f")
-      # one label per distinct displayed value, to avoid writing the same text on top of itself.
-      # in the color of its line, or dark gray if shared by more lines
-      values <- unique(finals)
-      labelColors <- vapply(values, function(v) {
-        which <- finals == v
-        if (sum(which) == 1) colors[which] else "gray30"
-      }, character(1))
-      cex <- 0.8
-      # min vertical distance between two labels: the height of a line of text, in Y units
-      h <- abs(diff(grconvertY(c(0, par("csi") * cex), "inches", "user")))
-      # ideally, the bottom of a label is just above its point
-      target <- as.numeric(values) + strheight("0", cex = cex) * 0.6
-      o <- order(target)
-      bottom <- target[o]
-      # push labels up when too close to the one below
-      for (i in seq_along(bottom)[-1]) {
-        bottom[i] <- max(bottom[i], bottom[i - 1] + h)
-      }
-      # but not too far above the plotting region: then push labels down instead
-      top <- par("usr")[4] + h
-      bottom[length(bottom)] <- min(bottom[length(bottom)], top)
-      for (i in rev(seq_along(bottom))[-1]) {
-        bottom[i] <- min(bottom[i], bottom[i + 1] - h)
-      }
-      # white background, so labels stay readable when crossing lines (unavoidable when many values are close)
-      halfWidth <- strwidth(values[o], cex = cex) / 2 * 1.15
-      rect(xs[last] - halfWidth, bottom - h * 0.1, xs[last] + halfWidth, bottom + h * 0.8,
-           col = "white", border = NA, xpd = TRUE)
-      text(xs[last], bottom, values[o], adj = c(0.5, 0), cex = cex, xpd = TRUE, col = labelColors[o])
+    if (showStartEnd) {
+      drawValueLabels(xs[1], ys[, 1], colors)
+      drawValueLabels(xs[length(xs)], ys[, length(xs)], colors)
     }
     if (legendOutside) {
       # just outside the top-right corner of the plotting region
@@ -122,6 +94,62 @@ timeGraph <- function(
   })
 
   invisible(ys)
+}
+
+#################################################################################
+# Used by timeGraph: on the current plot, write the 'values' (one per line, with given 'colors') at position x,
+# with 1 digit precision. See timeGraph documentation for how the labels are placed.
+drawValueLabels <- function(x, values, colors){
+  texts <- formatC(values, digits = 1, format = "f")
+  # one label per distinct displayed value, to avoid writing the same text on top of itself.
+  # in the color of its line, or dark gray if shared by more lines
+  labels <- unique(texts)
+  labelColors <- vapply(labels, function(v) {
+    which <- texts == v
+    if (sum(which) == 1) colors[which] else "gray30"
+  }, character(1))
+  ys <- as.numeric(labels)
+  o <- order(ys)
+  labels <- labels[o]
+  labelColors <- labelColors[o]
+  ys <- ys[o]
+
+  cex <- 0.8
+  # height of a line of text, in Y units: min vertical distance between the bottoms of two labels
+  h <- abs(diff(grconvertY(c(0, par("csi") * cex), "inches", "user")))
+  gap <- strheight("0", cex = cex) * 0.6 # distance between a point and its label
+
+  # ideally, the bottom of a label is just above its point.
+  bottom <- ys + gap
+  # but, in each group of close values (ie, labels would overlap), the lowest is written below its point instead
+  n <- length(ys)
+  i <- 1
+  while (i <= n) {
+    j <- i
+    while (j < n && ys[j + 1] - ys[j] < h) {
+      j <- j + 1
+    }
+    if (j > i) {
+      bottom[i] <- ys[i] - gap - h * 0.8
+    }
+    i <- j + 1
+  }
+
+  # spread labels, keeping their order: push up when too close to the one below, starting from not too far below
+  # the plotting region; then, if too far above it, push down instead
+  bottom[1] <- max(bottom[1], par("usr")[3] - h)
+  for (k in seq_len(n)[-1]) {
+    bottom[k] <- max(bottom[k], bottom[k - 1] + h)
+  }
+  bottom[n] <- min(bottom[n], par("usr")[4] + h)
+  for (k in rev(seq_len(n))[-1]) {
+    bottom[k] <- min(bottom[k], bottom[k + 1] - h)
+  }
+
+  # white background, so labels stay readable when crossing lines (unavoidable when many values are close)
+  halfWidth <- strwidth(labels, cex = cex) / 2 * 1.15
+  rect(x - halfWidth, bottom - h * 0.1, x + halfWidth, bottom + h * 0.8, col = "white", border = NA, xpd = TRUE)
+  text(x, bottom, labels, adj = c(0.5, 0), cex = cex, xpd = TRUE, col = labelColors)
 }
 
 #################################################################################
